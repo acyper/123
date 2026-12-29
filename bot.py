@@ -123,7 +123,7 @@ def keyboard(cfg):
     if cfg.get("main_app"):
         open_button["url"] = APP_LINK
     elif app:
-        open_button.update(text="Как открыть кошелёк?", callback_data="open_hint")
+        open_button["callback_data"] = "open_hint"
     else:
         open_button["callback_data"] = "app_pending"
     support_button.update({"url": f"https://t.me/{support}"} if support else {"callback_data": "support_pending"})
