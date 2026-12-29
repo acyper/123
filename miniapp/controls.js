@@ -330,6 +330,8 @@ function adminForm(wallet, owner, kind, entry) {
     const controls = el("div", undefined, "sheet-actions");
     const back = action(tr("Изменить"), () => showSheet(adminLabels[kind], [form]));
     const confirm = action(tr("Подтвердить"), async () => {
+      if (confirm.disabled) return;
+      $("#close-sheet").disabled = true;
       confirm.disabled = back.disabled = true;
       try {
         const result = await request("/api/admin/actions", body);
@@ -340,6 +342,8 @@ function adminForm(wallet, owner, kind, entry) {
       } catch (error) {
         announce(status, error.message, true);
         confirm.disabled = back.disabled = false;
+      } finally {
+        $("#close-sheet").disabled = false;
       }
     }, "primary");
     controls.append(confirm, back);

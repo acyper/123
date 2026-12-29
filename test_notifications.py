@@ -61,7 +61,8 @@ class NotificationTests(unittest.TestCase):
             self.assertNotIn("№", message["text"])
             for expected in [text, "GRAM (TON)", "@Alice_1", "@Bob_22", "МСК"]:
                 self.assertIn(expected, message["text"])
-            self.assertIn("web_app", message["reply_markup"]["inline_keyboard"][0][0])
+            self.assertNotIn("reply_markup", message)
+            self.assertNotIn("example.org", str(message))
         self.assertEqual(self.drain(), [])
         self.prices.assert_not_called()
 
@@ -111,6 +112,13 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(len(self.drain()), 2)
         self.retry_now()
         self.assertEqual(self.drain(), [])
+
+    def test_receipt_only_uses_telegram_link(self):
+        self.ledger.transfer(123, self.one, self.two, "GRAM", "1", uuid4().hex)
+        notifications.deliver_one(self.wallets, self.api, bot.APP_LINK)
+        button = self.api.call.call_args.args[1]["reply_markup"]["inline_keyboard"][0][0]
+        self.assertEqual(button["url"], "https://t.me/PiccoApp?startapp")
+        self.assertNotIn("web_app", button)
 
     def test_exact_equivalents_across_all_assets(self):
         from ledger import PRECISION

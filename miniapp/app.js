@@ -230,8 +230,8 @@ function drawBalances() {
   const query = search.value.trim().toLocaleLowerCase("ru");
   let currencies = Object.keys(tokens);
   if (sortByBalance) currencies.sort((a, b) => {
-    const left = comparableAmount(values[a]);
-    const right = comparableAmount(values[b]);
+    const left = usdValue(a,values[a]) ?? -1n;
+    const right = usdValue(b,values[b]) ?? -1n;
     return left === right ? a.localeCompare(b) : left < right ? 1 : -1;
   });
   currencies = currencies.filter((code) =>
@@ -270,7 +270,8 @@ function drawHistory() {
     const date = new Date(operation.created_at).toLocaleString(locale);
     const row = el("li");
     const detail = action("",()=>transactionDetail(operation), "history-detail");
-    detail.append(title, el("span", description + " · " + date));
+    const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : "";
+    detail.append(title, el("span", [state,description,date].filter(Boolean).join(" · ")));
     row.append(detail);
     return row;
   });
@@ -463,6 +464,8 @@ function showConfirmation(draft, preview) {
   const actions = el("div", undefined, "sheet-actions");
   const edit = action(tr("Изменить"), () => transferForm(draft.recipient, draft));
   const confirm = action(tr("Подтвердить перевод"), async () => {
+    if (confirm.disabled) return;
+    $("#close-sheet").disabled = true;
     edit.disabled = true;
     confirm.disabled = true;
     announce(status, "");
@@ -470,12 +473,13 @@ function showConfirmation(draft, preview) {
       await request("/api/transfers", {
         ...draft, recipient: preview.address, request_id: requestId,
       });
-      sheet.close();
+      if (sheet.open && actions.isConnected) sheet.close();
       announce(notice, tr("Перевод выполнен."));
       loadOverview();
     } catch (error) {
       announce(status, error.message, true);
     } finally {
+      $("#close-sheet").disabled = false;
       edit.disabled = false;
       confirm.disabled = false;
     }
@@ -607,10 +611,16 @@ $("#settings").addEventListener("click", () => {
 });
 $("#wallet-picker").addEventListener("click", () => accountSheet(tr("Мои кошельки")));
 function dismissSheet() {
+  if ($("#close-sheet").disabled || !sheet.open) return;
+  if (sheet.classList.contains("leaving")) return;
   if (reducedMotion.matches) return sheet.close();
+  sheet.classList.add("leaving");
   const exit = sheet.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(22px)" }],
     { duration: 150, easing: "ease-in" });
-  exit.onfinish = () => sheet.close();
+  exit.onfinish = () => {
+    sheet.classList.remove("leaving");
+    if (sheet.open) sheet.close();
+  };
 }
 $("#close-sheet").addEventListener("click", dismissSheet);
 // A drag starting in a field or chart must not dismiss the dialog.
@@ -945,12 +955,12 @@ function marketSheet(code, amount, icon) {
       points=result.points;
       const n=points.length-1,last=Number(points[n][1]);
       const pct=(last/points[0][1]-1)*100;
-      change.textContent=(pct>0?"+":"")+pct.toFixed(2).replace(".",",")+"%";
+      change.textContent=(pct>0?"+":"")+pct.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
       change.className=pct<0?"down":"up";
       ticks.replaceChildren(...[0,Math.floor(n/2),n].map(k=>el("span",time(points[k][0]))));
       const current = data?.balances[code] ?? amount;
       balance.replaceChildren(el("span",balancesHidden?"•••":formatAmount(current)+" "+code),
-        el("strong",balancesHidden||current===undefined?"•••":"≈ "+dollars(comparableAmount(current)*comparableAmount(points[n][1]))));
+        el("strong",balancesHidden||current===undefined?"•••":"≈ "+dollars(comparableAmount(current)*comparableAmount(points[n][1]),denomination.value)));
       card.hidden=balance.hidden=change.hidden=false; status.hidden=true;
       plot.setAttribute("aria-valuemax",n);
       select(selected===undefined?-1:points.findIndex(p=>p[0]===selected));
@@ -959,7 +969,7 @@ function marketSheet(code, amount, icon) {
       status.hidden=retry.hidden=false;
       status.textContent=points.length?tr("Не удалось обновить график. Данные могут устареть."):error.message;
     }
-    if(id===version&&panel.isConnected)timer=setTimeout(()=>load(d),30000);
+    if(id===version&&panel.isConnected&&sheet.open)timer=setTimeout(()=>load(d),30000);
   }
   load("1");
 }

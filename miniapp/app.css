@@ -413,7 +413,16 @@ html:has(.sheet[open]) { overflow: hidden; }
 .quotes>div:last-of-type { background:#09121f; border-radius:14px; padding:4px; gap:2px; }
 .period { flex:1; border:none; border-radius:11px; background:transparent; color:inherit; font-size:14px; min-height:40px; }
 .period[aria-pressed=true] { background:#1b405e; color:#baebff; }
-.quotes footer { background:#18293c; font-size:14px; }
+.quotes footer { background:#18293c; font-size:14px; flex-wrap:wrap; }
+.quotes footer > *, .quotes > div > div, .asset-amount, .market-trend { min-width:0; overflow-wrap:anywhere; }
+.quotes b { flex-shrink:0; }
+.sheet.leaving > * { pointer-events:none; }
+.wallet-choice, .rate-row > span { min-width:0; overflow-wrap:anywhere; }
+.rate-row { grid-template-columns:auto minmax(0,1fr) minmax(0,1.35fr); }
+.history-list li { grid-template-columns:minmax(0,1fr); }
+.history-detail { min-width:0; }
+#wallet-address { overflow:hidden; text-overflow:ellipsis; }
+.wallet-picker { min-width:0; }
 .quotes footer strong { font-size:17px; }
 
 /* Ambient light and action accents */

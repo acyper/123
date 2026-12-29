@@ -71,9 +71,9 @@ def receipt(row, app_url):
     local = stamp.astimezone(timezone(timedelta(hours=3)))
     lines.extend(["", f"{local:%d.%m.%Y · %H:%M:%S} МСК"])
     params = dict(chat_id=row["chat"], text="\n".join(lines), parse_mode="HTML")
-    if app_url and bot.valid_app(app_url):
+    if app_url == bot.APP_LINK:
         params["reply_markup"] = {"inline_keyboard": [[
-            {"text": "Открыть PiccoWallet", "web_app": {"url": app_url}}
+            {"text": "Открыть PiccoWallet", "url": bot.APP_LINK}
         ]]}
     return params
 
@@ -137,7 +137,7 @@ def run(wallets, cfg):
                     print("Receipt worker stopped: unexpected bot identity", flush=True)
                     return
                 verified = True
-            busy = deliver_one(wallets, api, cfg.get("mini_app_url"))
+            busy = deliver_one(wallets, api, bot.APP_LINK if cfg.get("main_app") else "")
             time.sleep(0.06 if busy else 1)
         except Exception as error:
             print(f"Receipt worker: {type(error).__name__}", flush=True)

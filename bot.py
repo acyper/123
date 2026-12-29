@@ -15,10 +15,11 @@ ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.local.json"
 BANNER = ROOT / "assets" / "brand-banner-blue.png"
 BOT_USERNAMES = {"piccoappbot", "piccoapp"}
+APP_LINK = "https://t.me/PiccoApp?startapp"
 WELCOME = (
     "Добро пожаловать в PiccoWallet!\n\n"
     "PiccoWallet — кошелёк для учёта внутренних балансов. "
-    "Открыть приложение и связаться с поддержкой можно кнопками ниже, когда они подключены."
+    "Для входа нажми «Открыть» рядом с полем сообщения."
 )
 
 
@@ -117,7 +118,12 @@ def keyboard(cfg):
     support = cfg.get("support_username", "")
     open_button = {"text": "Открыть PiccoWallet"}
     support_button = {"text": "Поддержка"}
-    open_button.update({"web_app": {"url": app}} if app else {"callback_data": "app_pending"})
+    if cfg.get("main_app"):
+        open_button["url"] = APP_LINK
+    elif app:
+        open_button.update(text="Как открыть кошелёк?", callback_data="open_hint")
+    else:
+        open_button["callback_data"] = "app_pending"
     support_button.update({"url": f"https://t.me/{support}"} if support else {"callback_data": "support_pending"})
     return {"inline_keyboard": [[open_button], [support_button]]}
 
@@ -134,6 +140,7 @@ def handle(api, update, cfg):
     callback = update.get("callback_query")
     if callback:
         notices = {
+            "open_hint": "Нажми «Открыть» слева от поля сообщения в чате с PiccoWallet.",
             "app_pending": "Mini App ещё в разработке.",
             "support_pending": "Аккаунт поддержки ещё не подключён.",
         }
@@ -164,7 +171,7 @@ def handle(api, update, cfg):
 
 
 def sync_menu(api, cfg):
-    url = cfg.get("mini_app_url", "")
+    url = APP_LINK if cfg.get("main_app") else cfg.get("mini_app_url", "")
     current = api.call("getChatMenuButton")
     if url:
         if not valid_app(url):
@@ -186,7 +193,9 @@ def run(cfg):
     webhook = api.call("getWebhookInfo")
     if webhook.get("url"):
         raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
+    cfg["main_app"] = bool(me.get("has_main_web_app"))
     sync_menu(api, cfg)
+    check_at = time.monotonic() + 300
     print(f"@{me['username']} запущен. Открой Telegram и отправь /start.")
     print("Mini App:", "подключён" if cfg.get("mini_app_url") else "ожидает адрес")
     print("Поддержка:", "подключена" if cfg.get("support_username") else "ожидает username")
@@ -197,6 +206,12 @@ def run(cfg):
         if offset is not None:
             params["offset"] = offset
         try:
+            if time.monotonic() >= check_at:
+                check_at = time.monotonic() + 300
+                enabled = bool(api.call("getMe").get("has_main_web_app"))
+                if enabled != cfg["main_app"]:
+                    sync_menu(api, dict(cfg, main_app=enabled))
+                    cfg["main_app"] = enabled
             updates = api.call("getUpdates", params)
         except APIError as exc:
             if exc.code in (401, 403, 409):
