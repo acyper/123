@@ -1,0 +1,229 @@
+"""PiccoWallet Telegram bot — stage 1. Python 3.10+, standard library only."""
+import getpass
+import json
+import mimetypes
+import re
+import secrets
+import sys
+import time
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent
+CONFIG = ROOT / "config.local.json"
+BANNER = ROOT / "assets" / "brand-banner-blue.png"
+BOT_USERNAMES = {"piccoappbot", "piccoapp"}
+WELCOME = (
+    "Добро пожаловать в PiccoWallet!\n\n"
+    "PiccoWallet — кошелёк для учёта внутренних балансов. "
+    "Открыть приложение и связаться с поддержкой можно кнопками ниже, когда они подключены."
+)
+
+
+
+class APIError(Exception):
+    def __init__(self, code, detail):
+        self.code = code
+        super().__init__(f"Telegram API: {code} — {detail}")
+
+
+def valid_app(url):
+    p = urlparse(url)
+    return p.scheme == "https" and bool(p.hostname) and not p.username and not p.password
+
+
+def configure():
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
+    print("PiccoWallet — локальная настройка. Токен не отправляется в чат.")
+    token = getpass.getpass("Токен из BotFather (ввод скрыт; Enter — сохранить прежний): ").strip()
+    token = token or cfg.get("token", "")
+    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+        raise ValueError("Неверный формат токена.")
+    url = input("HTTPS-адрес Mini App (Enter — пока без изменений, '-' — очистить): ").strip()
+    if url == "-":
+        url = ""
+    elif not url:
+        url = cfg.get("mini_app_url", "")
+    if url and not valid_app(url):
+        raise ValueError("Адрес Mini App должен начинаться с https://.")
+    support = input("Username поддержки (Enter — пока без изменений, '-' — очистить): ").strip().lstrip("@")
+    if support == "-":
+        support = ""
+    elif not support:
+        support = cfg.get("support_username", "")
+    if support and not re.fullmatch(r"[A-Za-z0-9_]{5,32}", support):
+        raise ValueError("Укажи только username Telegram, без ссылки.")
+    if support.lower() in BOT_USERNAMES:
+        raise ValueError("Поддержка должна быть отдельным аккаунтом.")
+    cfg.update(token=token, mini_app_url=url, support_username=support)
+    temp = CONFIG.with_suffix(".tmp")
+    temp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    temp.replace(CONFIG)
+    print("Настройки сохранены локально. Не отправляй config.local.json другим людям.")
+    return cfg
+
+
+class Telegram:
+    def __init__(self, token):
+        self.token = token
+
+    def call(self, method, params=None, *, photo=None):
+        params = params or {}
+        headers = {}
+        if photo is None:
+            data = json.dumps(params, ensure_ascii=False).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        else:
+            boundary = "Picco" + secrets.token_hex(16)
+            chunks = []
+            for key, value in params.items():
+                if not isinstance(value, str):
+                    value = json.dumps(value, ensure_ascii=False)
+                chunks.append(
+                    f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n'.encode()
+                    + value.encode("utf-8") + b"\r\n"
+                )
+            mime = mimetypes.guess_type(photo.name)[0] or "application/octet-stream"
+            chunks.append(
+                f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="welcome.png"\r\nContent-Type: {mime}\r\n\r\n'.encode()
+                + photo.read_bytes() + b"\r\n"
+            )
+            chunks.append(f"--{boundary}--\r\n".encode())
+            data = b"".join(chunks)
+            headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        request = Request(f"https://api.telegram.org/bot{self.token}/{method}", data=data, headers=headers)
+        try:
+            with urlopen(request, timeout=45) as response:
+                result = json.load(response)
+        except HTTPError as exc:
+            try:
+                result = json.load(exc)
+            except (ValueError, OSError):
+                raise APIError(exc.code, "HTTP error") from None
+        except (URLError, TimeoutError, OSError):
+            raise APIError(0, "Нет соединения с Telegram. Проверь интернет.") from None
+        if not result.get("ok"):
+            detail = str(result.get("description", "Ошибка")).replace(self.token, "[скрыто]")
+            raise APIError(result.get("error_code", 0), detail)
+        return result["result"]
+
+
+def keyboard(cfg):
+    app = cfg.get("mini_app_url", "")
+    support = cfg.get("support_username", "")
+    open_button = {"text": "Открыть PiccoWallet"}
+    support_button = {"text": "Поддержка"}
+    open_button.update({"web_app": {"url": app}} if app else {"callback_data": "app_pending"})
+    support_button.update({"url": f"https://t.me/{support}"} if support else {"callback_data": "support_pending"})
+    return {"inline_keyboard": [[open_button], [support_button]]}
+
+
+def welcome(api, chat_id, cfg):
+    markup = keyboard(cfg)
+    if BANNER.is_file():
+        api.call("sendPhoto", {"chat_id": chat_id, "caption": WELCOME, "reply_markup": markup}, photo=BANNER)
+    else:
+        api.call("sendMessage", {"chat_id": chat_id, "text": WELCOME, "reply_markup": markup})
+
+
+def handle(api, update, cfg):
+    callback = update.get("callback_query")
+    if callback:
+        notices = {
+            "app_pending": "Mini App ещё в разработке.",
+            "support_pending": "Аккаунт поддержки ещё не подключён.",
+        }
+        api.call("answerCallbackQuery", {"callback_query_id": callback["id"],
+                 "text": notices.get(callback.get("data"), "Неизвестная команда."), "show_alert": True})
+        return
+    msg = update.get("message", {})
+    chat = msg.get("chat", {})
+    if chat.get("type") != "private":
+        return
+    words = msg.get("text", "").strip().split(maxsplit=1)
+    if not words:
+        return
+    cmd = words[0].lower()
+    if "@" in cmd:
+        cmd, target = cmd.rsplit("@", 1)
+        if target not in BOT_USERNAMES:
+            return
+    if cmd in ("/start", "/wallet"):
+        welcome(api, chat["id"], cfg)
+    elif cmd == "/support":
+        support = cfg.get("support_username", "")
+        args = {"chat_id": chat["id"], "text": "Аккаунт поддержки ещё не подключён."}
+        if support:
+            args["text"] = "Связаться со службой поддержки PiccoWallet:"
+            args["reply_markup"] = {"inline_keyboard": [[{"text": "Поддержка", "url": f"https://t.me/{support}"}]]}
+        api.call("sendMessage", args)
+
+
+def sync_menu(api, cfg):
+    url = cfg.get("mini_app_url", "")
+    current = api.call("getChatMenuButton")
+    if url:
+        if not valid_app(url):
+            raise ValueError("Адрес Mini App должен начинаться с https://.")
+        desired = {"type": "web_app", "text": "Открыть", "web_app": {"url": url}}
+        if current != desired:
+            api.call("setChatMenuButton", {"menu_button": desired})
+    elif current["type"] == "commands":
+        api.call("setChatMenuButton", {"menu_button": {"type": "default"}})
+    if api.call("getMyCommands"):
+        api.call("deleteMyCommands")
+
+
+def run(cfg):
+    api = Telegram(cfg["token"])
+    me = api.call("getMe")
+    if me.get("username", "").lower() not in BOT_USERNAMES:
+        raise ValueError(f"Этот токен принадлежит другому боту: @{me.get('username', '?')}.")
+    webhook = api.call("getWebhookInfo")
+    if webhook.get("url"):
+        raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
+    sync_menu(api, cfg)
+    print(f"@{me['username']} запущен. Открой Telegram и отправь /start.")
+    print("Mini App:", "подключён" if cfg.get("mini_app_url") else "ожидает адрес")
+    print("Поддержка:", "подключена" if cfg.get("support_username") else "ожидает username")
+    print("Не закрывай окно. Для остановки нажми Ctrl+C.")
+    offset = None
+    while True:
+        params = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
+        if offset is not None:
+            params["offset"] = offset
+        try:
+            updates = api.call("getUpdates", params)
+        except APIError as exc:
+            if exc.code in (401, 403, 409):
+                raise
+            print(f"{exc}. Повтор через 5 секунд.")
+            time.sleep(5)
+            continue
+        for update in updates:
+            try:
+                handle(api, update, cfg)
+            except APIError as exc:
+                print(f"Не удалось обработать обновление: {exc}")
+            offset = update["update_id"] + 1
+
+
+def main():
+    try:
+        if "--configure" in sys.argv:
+            configure()
+            return
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else configure()
+        run(cfg)
+    except KeyboardInterrupt:
+        print("\nБот остановлен.")
+    except (APIError, ValueError, OSError) as exc:
+        # Never expose credentials in a traceback or log.
+        print("Ошибка:", exc)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

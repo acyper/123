@@ -1,0 +1,652 @@
+const telegram = window.Telegram?.WebApp;
+telegram?.ready();
+telegram?.expand();
+
+const $ = (selector) => document.querySelector(selector);
+const tokens = {
+  GRAM: "Gram", USDT: "Tether",
+  RUB: "Рубль", UAH: "Гривна",
+  BTC: "Bitcoin", ETH: "Ethereum",
+  SOL: "Solana", XRP: "XRP",
+  BNB: "BNB", USDC: "USD Coin",
+  LTC: "Litecoin", DOGE: "Dogecoin",
+  TRX: "TRON", ADA: "Cardano",
+};
+const notice = $("#status");
+const registration = $("#create");
+const registrationButton = registration.querySelector("button");
+const navButtons = [...document.querySelectorAll("[data-screen]")];
+const sheet = $("#sheet");
+const sheetContent = $("#sheet-content");
+const search = $("#token-search");
+const balanceButton = $("#visibility");
+let wallets = [];
+let active;
+let data;
+let supportUrl = "";
+let overviewVersion = 0;
+let balancesHidden = false;
+let sortByBalance = false;
+
+function el(tag, text, className) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+
+function action(text, callback, className = "secondary") {
+  const button = el("button", text, className);
+  button.type = "button";
+  button.addEventListener("click", callback);
+  return button;
+}
+
+function announce(element, text, isError = false) {
+  element.textContent = text;
+  element.dataset.error = String(isError);
+}
+
+async function request(path, body) {
+  const headers = {};
+  if (telegram?.initData) headers["X-Telegram-Init-Data"] = telegram.initData;
+  const options = { headers };
+  if (body !== undefined) {
+    options.method = "POST";
+    options.body = JSON.stringify(body);
+    headers["Content-Type"] = "application/json";
+  }
+  // Only retry reads. A transfer might have succeeded before the connection broke.
+  let response;
+  for (let attempt = 0; attempt < (body === undefined ? 3 : 1); attempt++) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, 650 * attempt));
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      response = await fetch(path, {...options, signal: controller.signal});
+      if (![502,503,504].includes(response.status)) break;
+    } catch {
+      response = undefined;
+    } finally { clearTimeout(timeout); }
+  }
+  if (!response) throw new Error(body === undefined
+    ? "Нет связи с сервером. Если ошибка повторится, открой кошелёк заново через бота."
+    : "Ответ не получен. Проверь результат операции перед повтором.");
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload === null) {
+    throw new Error(payload?.error || "Сервер не ответил. Попробуй ещё раз.");
+  }
+  return payload;
+}
+
+function formatAmount(amount) {
+  if (amount === undefined) return "—";
+  const [whole, fraction] = amount.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+  return fraction ? grouped + "," + fraction : grouped;
+}
+
+function comparableAmount(amount = "0") {
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole + fraction.padEnd(18, "0"));
+}
+
+function shortAddress(address) {
+  return address.slice(0, 7) + "…" + address.slice(-5);
+}
+
+function showScreen(name) {
+  for (const button of navButtons) {
+    const current = button.dataset.screen === name;
+    $("#screen-" + button.dataset.screen).hidden = !current;
+    if (current) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
+}
+
+function tokenRow(currency, amount) {
+  const name = tokens[currency] || currency;
+  const row = el("li", undefined, "token-row");
+  const identity = el("div", undefined, "asset-id");
+  const icon = currency === "UAH" ? el("span", "₴", "fiat-uah") : el("img", undefined, "token-logo");
+  if (currency !== "UAH") {
+    icon.alt = "";
+    icon.src = "/tokens/" + currency + ".png";
+  }
+  icon.setAttribute("aria-hidden", "true");
+  const labels = el("div", undefined, "asset-text");
+  labels.append(el("strong", currency, "asset-title"), el("span", name, "asset-label"));
+  identity.append(icon, labels);
+  const trend = el("span", "—", "market-trend");
+  trend.setAttribute("aria-label", "Динамика курса недоступна");
+  const money = el("div", undefined, "asset-amount");
+  money.append(el("strong", balancesHidden ? "•••" : formatAmount(amount)), el("span", currency, "asset-unit"));
+  row.append(identity, trend, money);
+  if (!["RUB","UAH"].includes(currency)) {
+    row.tabIndex = 0;
+    row.setAttribute("role","button");
+    row.setAttribute("aria-label", "График " + currency);
+    row.onclick = () => marketSheet(currency, amount, icon.cloneNode());
+    row.onkeydown = e => {
+      if (["Enter"," "].includes(e.key)) { e.preventDefault(); row.click(); }
+    };
+  }
+  return row;
+}
+
+function drawBalances() {
+  const values = data?.balances || {};
+  const query = search.value.trim().toLocaleLowerCase("ru");
+  let currencies = Object.keys(tokens);
+  if (sortByBalance) currencies.sort((a, b) => {
+    const left = comparableAmount(values[a]);
+    const right = comparableAmount(values[b]);
+    return left === right ? a.localeCompare(b) : left < right ? 1 : -1;
+  });
+  currencies = currencies.filter((code) =>
+    (code + " " + tokens[code]).toLocaleLowerCase("ru").includes(query));
+  $("#balances").replaceChildren(...currencies.map((code) => tokenRow(code, values[code])));
+  $("#empty-assets").hidden = currencies.length > 0;
+  const zeroBalance = data && Object.values(values).every((value) => value === "0");
+  $("#total").textContent = balancesHidden ? "••••" : zeroBalance ? "$0,00" : "—";
+  $("#balance-note").textContent = balancesHidden ? "Суммы скрыты" :
+    !data ? "Внутренний баланс" : zeroBalance ? "Эквивалент в USD" : "Для эквивалента в USD нужны рыночные курсы";
+}
+
+function drawHistory() {
+  const items = (data?.history || []).map((operation) => {
+    const outgoing = operation.direction === "out";
+    const title = el("strong", balancesHidden ? "••• " + operation.currency :
+      (outgoing ? "−" : "+") + formatAmount(operation.amount) + " " + operation.currency);
+    title.dataset.direction = operation.direction;
+    const party = outgoing ? operation.to : operation.from;
+    const description = party ? (outgoing ? "Кому @" : "От @") + party : outgoing ? "Списание" : "Начисление";
+    const date = new Date(operation.created_at).toLocaleString("ru-RU");
+    const row = el("li");
+    row.append(title, el("span", description + " · " + date));
+    return row;
+  });
+  $("#history").replaceChildren(...items);
+  $("#empty-history").hidden = !data || items.length > 0;
+}
+
+function recovery(target, message, retry) {
+  announce(target, message, true);
+  target.append(action("Обновить", retry, "reconnect"));
+}
+
+async function loadOverview() {
+  const version = ++overviewVersion;
+  data = undefined;
+  drawBalances();
+  drawHistory();
+  for (const selector of ["#overview-status", "#history-status"]) announce($(selector), "Загружаем данные…");
+  try {
+    const next = await request("/api/wallets/" + encodeURIComponent(active.address) + "/overview");
+    if (version !== overviewVersion) return;
+    data = next;
+    drawBalances();
+    drawHistory();
+    for (const selector of ["#overview-status", "#history-status"]) announce($(selector), "");
+  } catch (error) {
+    if (version !== overviewVersion) return;
+    for (const selector of ["#overview-status", "#history-status"]) recovery($(selector), error.message, loadOverview);
+  }
+}
+
+function openWallet(wallet) {
+  active = wallet;
+  registration.hidden = true;
+  $("#dashboard").hidden = false;
+  $("#navigation").hidden = false;
+  $("#settings").hidden = false;
+  $("#wallet-name").textContent = "@" + wallet.username;
+  $("#wallet-address").textContent = shortAddress(wallet.address);
+  showScreen("wallet");
+  return loadOverview();
+}
+
+function showSheet(title, content) {
+  $("#sheet-title").textContent = title;
+  sheetContent.replaceChildren(...content);
+  sheetContent.scrollTop = 0;
+  if (sheet.open && !reducedMotion.matches) {
+    sheetContent.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+      { duration: 200, easing: "ease-out" });
+  }
+  if (!sheet.open) sheet.showModal();
+}
+
+function accountSheet(title) {
+  const list = el("div", undefined, "sheet-list");
+  for (const wallet of wallets) {
+    const choice = action("@" + wallet.username, () => {
+      sheet.close();
+      openWallet(wallet);
+    }, "secondary wallet-choice");
+    choice.append(el("small", shortAddress(wallet.address)));
+    if (wallet.address === active.address) choice.setAttribute("aria-current", "true");
+    list.append(choice);
+  }
+  if (wallets.length < 3) list.append(action("Добавить кошелёк", () => {
+    sheet.close();
+    $("#dashboard").hidden = true;
+    $("#navigation").hidden = true;
+    registration.hidden = false;
+    $("#username").focus();
+  }, "primary"));
+  if (title === "Настройки") {
+    if (!$("#admin").hidden) list.append(action("Админ-панель", () => adminPanel()));
+    list.append(action(balancesHidden ? "Показать суммы" : "Скрыть суммы", () => {
+      toggleBalances();
+      accountSheet(title);
+    }));
+  }
+  showSheet(title, [list]);
+}
+
+function toggleBalances() {
+  balancesHidden = !balancesHidden;
+  balanceButton.setAttribute("aria-pressed", String(balancesHidden));
+  const label = balancesHidden ? "Показать баланс" : "Скрыть баланс";
+  balanceButton.setAttribute("aria-label", label);
+  balanceButton.title = label;
+  drawBalances();
+  drawHistory();
+}
+
+function receive() {
+  const name = el("p", "@" + active.username, "muted");
+  const address = el("code", active.address);
+  const messages = el("p", "Адрес действует внутри PiccoWallet.", "muted small");
+  const buttons = el("div", undefined, "sheet-actions");
+  buttons.append(action("Скопировать адрес", async () => {
+    try {
+      await navigator.clipboard.writeText(address.textContent);
+      messages.textContent = "Адрес скопирован.";
+    } catch {
+      const selection = window.getSelection();
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(address);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      messages.textContent = "Скопируй выделенный адрес.";
+    }
+  }, "primary"));
+  const placeholder = el("p","Загружаем QR…","muted");
+  const target = active.address;
+  showSheet("Получить", [name, placeholder, address, messages, buttons]);
+  qrLibrary("qrcode").then(()=>{
+    if (placeholder.isConnected) placeholder.replaceWith(walletQR(target));
+  }).catch(error=>recovery(placeholder,error.message,receive));
+}
+
+function transferForm(recipient = "", draft) {
+  const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
+  form.elements.recipient.value = recipient;
+  form.elements.currency.replaceChildren(...Object.keys(tokens).map((currency) => new Option(currency, currency)));
+  if (draft) {
+    form.elements.currency.value = draft.currency;
+    form.elements.amount.value = draft.amount;
+  }
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = form.querySelector(".notice");
+    const button = form.querySelector("button");
+    button.disabled = true;
+    announce(status, "");
+    const fields = {
+      source: active.address,
+      recipient: form.elements.recipient.value.trim(),
+      currency: form.elements.currency.value,
+      amount: form.elements.amount.value.trim().replace(",", "."),
+    };
+    try {
+      const preview = await request("/api/transfers/preview", fields);
+      if (sheet.open && form.isConnected) showConfirmation(fields, preview);
+    } catch (error) {
+      announce(status, error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  showSheet("Отправить", [form]);
+}
+
+function showConfirmation(draft, preview) {
+  const requestId = crypto.randomUUID();
+  const status = el("p", "", "notice");
+  status.setAttribute("role", "status");
+  const actions = el("div", undefined, "sheet-actions");
+  const edit = action("Изменить", () => transferForm(draft.recipient, draft));
+  const confirm = action("Подтвердить перевод", async () => {
+    edit.disabled = true;
+    confirm.disabled = true;
+    announce(status, "");
+    try {
+      await request("/api/transfers", {
+        ...draft, recipient: preview.address, request_id: requestId,
+      });
+      sheet.close();
+      announce(notice, "Перевод выполнен.");
+      loadOverview();
+    } catch (error) {
+      announce(status, error.message, true);
+    } finally {
+      edit.disabled = false;
+      confirm.disabled = false;
+    }
+  }, "primary");
+  actions.append(confirm, edit);
+  showSheet("Подтверждение перевода", [
+    el("p", "Получатель @" + preview.username),
+    el("p", formatAmount(preview.amount) + " " + preview.currency),
+    el("p", "Комиссия 0", "muted small"),
+    status, actions,
+  ]);
+}
+
+function scan() {
+  function fallback() {
+    showSheet("Скан QR", [
+      el("p", "Выбери изображение с QR-кодом PiccoWallet или введи адрес вручную.", "muted"),
+      qrUpload(), action("Ввести адрес", () => transferForm()),
+    ]);
+  }
+  if (!telegram?.initData || !telegram.isVersionAtLeast?.("6.4") || !telegram.showScanQrPopup) {
+    fallback();
+    return;
+  }
+  try {
+    telegram.showScanQrPopup({ text: "Наведи камеру на QR с внутренним адресом PiccoWallet." }, (value) => {
+      const address = value.trim();
+      if (!/^(?:PiC[1-9A-HJ-NP-Za-km-z]{41}|PCW_[0-9A-F]{32})$/.test(address)) {
+        telegram.closeScanQrPopup?.();
+        showSheet("Скан QR", [
+          el("p", "В QR не найден внутренний адрес PiccoWallet.", "muted"),
+          qrUpload(), action("Повторить", scan),
+        ]);
+        return true;
+      }
+      telegram.closeScanQrPopup?.();
+      transferForm(address);
+      return true;
+    });
+  } catch {
+    fallback();
+  }
+}
+
+function support() {
+  if (!supportUrl) {
+    showSheet("Поддержка", [el("p", "Аккаунт поддержки пока не подключён.", "muted")]);
+  } else if (telegram?.initData && telegram.openTelegramLink) {
+    telegram.openTelegramLink(supportUrl);
+  } else {
+    const link = el("a", "Открыть чат в Telegram");
+    link.href = supportUrl;
+    link.rel = "noopener noreferrer";
+    link.target = "_blank";
+    showSheet("Поддержка", [link]);
+  }
+}
+
+function parseSixDecimals(text) {
+  const match = /^(\d{1,15})(?:[.,](\d{0,6}))?$/.exec(text.trim());
+  if (!match) return null;
+  return BigInt(match[1] + (match[2] || "").padEnd(6, "0"));
+}
+
+function usdtLabel(units) {
+  const digits = units.toString().padStart(7, "0");
+  const fraction = digits.slice(-6).replace(/0+$/, "");
+  return formatAmount(digits.slice(0, -6) + "." + fraction) + " USDT";
+}
+
+function fees() {
+  const calculator = $("#fees-template").content.firstElementChild.cloneNode(true);
+  const principal = calculator.querySelector("[name=principal]");
+  const rate = calculator.querySelector("[name=rate]");
+  const error = calculator.querySelector(".fee-error");
+  const values = calculator.querySelector(".fee-values");
+
+  function calculate() {
+    const amount = parseSixDecimals(principal.value);
+    const percent = parseSixDecimals(rate.value);
+    const badRate = percent === null || percent > 100000000n;
+    principal.setAttribute("aria-invalid", String(amount === null));
+    rate.setAttribute("aria-invalid", String(badRate));
+    values.hidden = amount === null || badRate;
+    if (values.hidden) {
+      error.textContent = amount === null
+        ? "Введи сумму от 0, до 6 знаков после запятой."
+        : "Введи ставку от 0 до 100%, до 6 знаков после запятой.";
+      return;
+    }
+    error.textContent = "";
+    // Round half up once to the nearest millionth of USDT.
+    const fee = (amount * percent + 50000000n) / 100000000n;
+    calculator.querySelector(".fee-value").textContent = usdtLabel(fee);
+    calculator.querySelector(".fee-net").textContent = usdtLabel(amount - fee);
+  }
+
+  calculator.addEventListener("input", calculate);
+  calculate();
+  showSheet("Комиссии", [calculator]);
+}
+
+const actions = {
+  send: () => transferForm(),
+  receive,
+  scan: () => {
+    if (!telegram?.initData || !telegram.isVersionAtLeast?.("6.4") || !telegram.showScanQrPopup) {
+      scan();
+      return;
+    }
+    showSheet("Скан QR", [
+      action("Открыть камеру", () => { sheet.close(); scan(); }),
+      qrUpload(),
+      action("Ввести адрес", () => transferForm()),
+    ]);
+  },
+  support,
+  rates: () => showSheet("Курсы", [el("p", "Рыночные цены и графики пока не подключены.", "muted")]),
+  fees,
+};
+
+for (const button of document.querySelectorAll("[data-action]")) {
+  button.addEventListener("click", actions[button.dataset.action]);
+}
+for (const button of navButtons) button.addEventListener("click", () => showScreen(button.dataset.screen));
+$("#settings").addEventListener("click", () => {
+  if (registration.hidden) accountSheet("Настройки");
+  else if (active) openWallet(active);
+});
+$("#wallet-picker").addEventListener("click", () => accountSheet("Мои кошельки"));
+function dismissSheet() {
+  if (reducedMotion.matches) return sheet.close();
+  const exit = sheet.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(22px)" }],
+    { duration: 150, easing: "ease-in" });
+  exit.onfinish = () => sheet.close();
+}
+$("#close-sheet").addEventListener("click", dismissSheet);
+sheet.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  dismissSheet();
+});
+balanceButton.addEventListener("click", toggleBalances);
+$("#search-toggle").addEventListener("click", (event) => {
+  search.hidden = !search.hidden;
+  event.currentTarget.setAttribute("aria-expanded", String(!search.hidden));
+  if (search.hidden) {
+    search.value = "";
+    drawBalances();
+  } else search.focus();
+});
+search.addEventListener("input", drawBalances);
+$("#sort").addEventListener("click", (event) => {
+  sortByBalance = !sortByBalance;
+  event.currentTarget.setAttribute("aria-pressed", String(sortByBalance));
+  drawBalances();
+});
+
+registration.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  registrationButton.disabled = true;
+  registration.setAttribute("aria-busy", "true");
+  announce(notice, "");
+  try {
+    const wallet = await request("/api/wallets", { username: $("#username").value });
+    wallets.push(wallet);
+    registration.reset();
+    openWallet(wallet);
+  } catch (error) {
+    announce(notice, error.message, true);
+  } finally {
+    registrationButton.disabled = false;
+    registration.removeAttribute("aria-busy");
+  }
+});
+
+const splash = $("#splash");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+function finishLaunch() {
+  if (reducedMotion.matches) {
+    splash.remove();
+    return;
+  }
+  splash.classList.add("leaving");
+  splash.addEventListener("animationend", (event) => {
+    if (event.target === splash) splash.remove();
+  });
+}
+
+async function start() {
+  announce(notice, "Загружаем кошельки…");
+  try {
+    const mode = await request("/api/mode");
+    const badge = $("#demo");
+    badge.hidden = !(mode.demo || mode.trial);
+    if (mode.trial) badge.textContent = "Тест";
+    supportUrl = mode.support_url || "";
+    wallets = await request("/api/wallets");
+    const access = request("/api/access").then(({ admin }) => {
+      $("#admin").hidden = !admin;
+      if (admin) $("#admin").onclick = () => adminPanel();
+    }).catch(() => { $("#admin").hidden = true; });
+    if (wallets.length) await openWallet(wallets[0]);
+    else registration.hidden = false;
+    await access;
+    announce(notice, "");
+  } catch (error) {
+    recovery(notice, error.message, start);
+  }
+}
+
+start().finally(finishLaunch);
+
+
+function marketSheet(code, amount, icon) {
+  const panel = el("section", undefined, "quotes");
+  const head = el("div"), pair = el("div"), price = el("strong","—"), change = el("b");
+  pair.append(el("small",code+" / USD"), price);
+  head.append(icon,pair,change);
+  const card = el("section"), date = action("",()=>select(-1),"quote-date");
+  const plot = el("canvas"), ticks = el("div"), tabs = el("div"), balance = el("footer");
+  const status = el("small"), retry = action("Повторить",()=>load(days));
+  plot.tabIndex = 0;
+  plot.setAttribute("role","slider");
+  plot.setAttribute("aria-label","Цена по времени");
+  plot.setAttribute("aria-valuemin","0");
+  date.title = "К последней цене";
+  card.append(date,plot,ticks);
+  panel.append(head,card,tabs,status,retry,balance);
+  showSheet(tokens[code],[panel]);
+  let days, points=[], index=-1, timer, version=0;
+  const labels = {1:"24 ч",7:"7 дней",30:"30 дней"};
+  for (const d of Object.keys(labels)) tabs.append(action(labels[d],()=>load(d),"period"));
+  const time = (t,full=false)=>new Date(t*1000).toLocaleString("ru-RU",{
+    ...(full||days!=="1"?{day:"numeric",month:"short"}:{}),
+    ...(full||days==="1"?{hour:"2-digit",minute:"2-digit"}:{})
+  });
+  function select(i) {
+    if (!points.length) return;
+    index=i;
+    const n=points.length-1, j=i<0?n:i;
+    const [stamp,value]=points[j];
+    price.textContent="$"+formatAmount(value);
+    date.textContent="Kraken · "+time(stamp,true)+(i<0?"":"  ↺");
+    plot.setAttribute("aria-valuenow",j);
+    plot.setAttribute("aria-valuetext",date.textContent+" "+price.textContent);
+    const c=plot.getContext("2d"), w=plot.clientWidth,h=plot.clientHeight;
+    const ratio=window.devicePixelRatio||1;
+    plot.width=w*ratio; plot.height=h*ratio; c.scale(ratio,ratio);
+    const values=points.map(p=>Number(p[1])), lo=Math.min(...values), span=Math.max(...values)-lo;
+    const x=k=>7+(w-14)*k/n, y=k=>span?h-10-(h-20)*(values[k]-lo)/span:h/2;
+    c.strokeStyle="#304156"; c.setLineDash([3,5]);
+    for(const a of [10,h/2,h-10]) { c.beginPath(); c.moveTo(0,a); c.lineTo(w,a); c.stroke(); }
+    c.setLineDash([]); c.beginPath();
+    values.forEach((v,k)=>c.lineTo(x(k),y(k)));
+    c.strokeStyle="#77d6ff"; c.lineWidth=1.8; c.lineJoin="round"; c.stroke();
+    c.lineTo(x(n),h); c.lineTo(x(0),h);
+    const fill=c.createLinearGradient(0,0,0,h);
+    fill.addColorStop(0,"#40beff63"); fill.addColorStop(1,"#40beff00");
+    c.fillStyle=fill; c.fill();
+    c.beginPath(); c.moveTo(x(j),0); c.lineTo(x(j),h);
+    c.strokeStyle="#a2dcff80"; c.lineWidth=1; c.stroke();
+    c.beginPath(); c.arc(x(j),y(j),4,0,7); c.fillStyle="#62cbff"; c.fill();
+    c.strokeStyle="white"; c.lineWidth=2; c.stroke();
+  }
+  function pointer(e) {
+    const rect=plot.getBoundingClientRect();
+    select(Math.round(Math.min(1,Math.max(0,(e.clientX-rect.left-7)/(rect.width-14)))*(points.length-1)));
+  }
+  plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);pointer(e);};
+  plot.onpointermove=pointer;
+  plot.onkeydown=e=>{
+    if(["ArrowLeft","ArrowRight","End","Home"].includes(e.key)) {
+      e.preventDefault();
+      const next=(index<0?points.length-1:index)+(e.key==="ArrowLeft"?-1:1);
+      select(e.key==="End"?-1:e.key==="Home"?0:Math.max(0,Math.min(points.length-1,next)));
+    }
+  };
+  const observer=new ResizeObserver(()=>select(index));
+  observer.observe(plot);
+  sheet.addEventListener("close",()=>{version++;clearTimeout(timer);observer.disconnect();},{once:true});
+  async function load(d) {
+    clearTimeout(timer);
+    const id=++version;
+    if(days!==d) {
+      days=d; points=[]; index=-1; card.hidden=balance.hidden=change.hidden=true;
+      price.textContent="—";
+      [...tabs.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===labels[d]));
+    }
+    retry.hidden=true;
+    status.hidden=!!points.length; status.textContent="Загружаем цены Kraken…";
+    try {
+      const result=await request("/api/chart/"+code+"/"+d);
+      if(id!==version||!panel.isConnected)return;
+      const selected=points[index]?.[0];
+      points=result.points;
+      const n=points.length-1,last=Number(points[n][1]);
+      const pct=(last/points[0][1]-1)*100;
+      change.textContent=(pct>0?"+":"")+pct.toFixed(2).replace(".",",")+"%";
+      change.className=pct<0?"down":"up";
+      ticks.replaceChildren(...[0,Math.floor(n/2),n].map(k=>el("span",time(points[k][0]))));
+      balance.replaceChildren(el("span",balancesHidden?"•••":formatAmount(amount)+" "+code),
+        el("strong",balancesHidden||amount===undefined?"•••":"≈ $"+(last*Number(amount)).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})));
+      card.hidden=balance.hidden=change.hidden=false; status.hidden=true;
+      plot.setAttribute("aria-valuemax",n);
+      select(selected===undefined?-1:points.findIndex(p=>p[0]===selected));
+    } catch(error) {
+      if(id!==version)return;
+      status.hidden=retry.hidden=false;
+      status.textContent=points.length?"Не удалось обновить график. Данные могут устареть.":error.message;
+    }
+    if(id===version&&panel.isConnected)timer=setTimeout(()=>load(d),30000);
+  }
+  load("1");
+}

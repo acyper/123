@@ -1,0 +1,311 @@
+"""Local PiccoWallet Mini App for registration and wallet selection."""
+import argparse
+from contextlib import closing
+import hmac
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import logging
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import time
+import webbrowser
+from urllib.parse import parse_qsl
+
+from bot import CONFIG, ROOT
+from ledger import Ledger, LedgerError, PRECISION, check_active
+from admin import Admin
+
+USERNAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,11}")
+RESERVED = {"admin", "administrator", "support", "picco", "piccowallet", "piccoappbot", "telegram", "system"}
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS wallets (
+    telegram_id INTEGER NOT NULL,
+    slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 3),
+    username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    address TEXT NOT NULL UNIQUE,
+    PRIMARY KEY (telegram_id, slot)
+);
+"""
+STATIC = {
+    "/qrcode.js": ("miniapp/vendor/qrcode.js", "text/javascript; charset=utf-8"),
+    "/jsQR.js": ("miniapp/vendor/jsQR.js", "text/javascript; charset=utf-8"),
+    "/controls.js": ("miniapp/controls.js", "text/javascript; charset=utf-8"),
+    "/": ("miniapp/index.html", "text/html; charset=utf-8"),
+    "/app.js": ("miniapp/app.js", "text/javascript; charset=utf-8"),
+    "/app.css": ("miniapp/app.css", "text/css; charset=utf-8"),
+    "/logo.png": ("assets/brand-icon-blue.png", "image/png"),
+    "/ui-icons.png": ("assets/lucide/ui.png", "image/png"),
+}
+
+
+for currency in PRECISION:
+    icon = f"assets/tokens/{currency.lower()}.png"
+    if (ROOT / icon).is_file():
+        STATIC[f"/tokens/{currency}.png"] = (icon, "image/png")
+
+
+class RequestError(ValueError):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+def telegram_id(init_data, token, *, now=None):
+    if not init_data or len(init_data) > 8192:
+        raise RequestError(401, "Открой PiccoWallet из Telegram.")
+    try:
+        pairs = parse_qsl(init_data, strict_parsing=True, errors="strict", max_num_fields=32)
+        fields = dict(pairs)
+        if len(pairs) != len(fields):
+            raise ValueError
+        received = fields.pop("hash")
+        if not re.fullmatch(r"[a-f0-9]{64}", received):
+            raise ValueError
+        check_string = "\n".join(f"{key}={value}" for key, value in sorted(fields.items()))
+        secret = hmac.digest(b"WebAppData", token.encode(), "sha256")
+        expected = hmac.digest(secret, check_string.encode(), "sha256").hex()
+        if not hmac.compare_digest(received, expected):
+            raise ValueError
+        if not re.fullmatch(r"[0-9]{1,12}", fields["auth_date"]):
+            raise ValueError
+        age = (time.time() if now is None else now) - int(fields["auth_date"])
+        if not -30 <= age <= 3600:
+            raise RequestError(401, "Вход устарел. Закрой приложение и открой его снова.")
+        account_id = json.loads(fields["user"])["id"]
+        if type(account_id) is not int or not 0 < account_id < 2**52:
+            raise ValueError
+    except RequestError:
+        raise
+    except (ValueError, KeyError, TypeError):
+        raise RequestError(401, "Не удалось подтвердить вход через Telegram.") from None
+    return account_id
+
+
+def new_wallet_address():
+    lowercase_and_digits = "abcdefghijkmnopqrstuvwxyz123456789"
+    uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+    uppercase_positions = set(secrets.SystemRandom().sample(range(41), 10))
+    suffix = "".join(
+        secrets.choice(uppercase if index in uppercase_positions else lowercase_and_digits)
+        for index in range(41)
+    )
+    return "PiC" + suffix
+
+
+class Wallets:
+    def __init__(self, path):
+        self.path = path
+        with closing(self.connect()) as db:
+            db.executescript(SCHEMA)
+
+    def connect(self):
+        db = sqlite3.connect(self.path, timeout=5)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        return db
+
+    def list(self, account_id):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(
+                "SELECT username, address FROM wallets WHERE telegram_id = ? ORDER BY slot",
+                (account_id,),
+            )]
+
+    def create(self, account_id, username):
+        if not isinstance(username, str) or not USERNAME.fullmatch(username):
+            raise RequestError(400, "Введи 5–12 символов. Начни с латинской буквы. Можно добавить цифры и _.")
+        if len(username) == 5:
+            raise RequestError(409, "Это имя уже занято.")
+        if username.lower() in RESERVED:
+            raise RequestError(409, "Это имя зарезервировано. Выбери другое.")
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='admin_log'").fetchone():
+                check_active(db, account_id)
+            if db.execute("SELECT 1 FROM wallets WHERE username = ?", (username,)).fetchone():
+                raise RequestError(409, "Это имя уже занято.")
+            slot = db.execute(
+                "SELECT COALESCE(MAX(slot), 0) + 1 FROM wallets WHERE telegram_id = ?",
+                (account_id,),
+            ).fetchone()[0]
+            if slot > 3:
+                raise RequestError(409, "У тебя уже три кошелька.")
+            while True:
+                address = new_wallet_address()
+                result = db.execute(
+                    "INSERT INTO wallets VALUES (?, ?, ?, ?) ON CONFLICT(address) DO NOTHING",
+                    (account_id, slot, username, address),
+                )
+                if result.rowcount:
+                    return {"username": username, "address": address}
+
+
+def make_handler(wallets, token, demo=False, trial=False, support="", owner=None):
+    ledger = Ledger(wallets)
+    admin = Admin(wallets, None if demo else owner)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def respond(self, status, payload, content_type="application/json; charset=utf-8"):
+            if not isinstance(payload, bytes):
+                payload = json.dumps(payload, ensure_ascii=False).encode()
+            self.send_response(status)
+            if (self.path in STATIC and content_type.startswith("text/") and
+                    "gzip" in self.headers.get("Accept-Encoding", "")):
+                import gzip
+                payload = gzip.compress(payload, compresslevel=6)
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "private, max-age=3600" if self.path in STATIC and self.path != "/" else "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; script-src 'self' https://telegram.org; "
+                             "base-uri 'none'; form-action 'none'; object-src 'none'")
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            self.dispatch()
+
+        def do_POST(self):
+            self.dispatch()
+
+        def dispatch(self):
+            try:
+                self.route()
+            except (RequestError, LedgerError) as error:
+                self.respond(error.status, {"error": str(error)})
+            except sqlite3.Error:
+                logging.exception("Ошибка базы данных")
+                self.respond(503, {"error": "Кошелёк временно недоступен. Попробуй ещё раз."})
+
+        def route(self):
+            # Reject cross-origin writes, including attempts against localhost demo mode.
+            origin = self.headers.get("Origin")
+            if self.command == "POST" and origin and origin not in (
+                "http://" + self.headers.get("Host", ""), "https://" + self.headers.get("Host", "")
+            ):
+                raise RequestError(403, "Источник запроса не разрешён.")
+            if demo and self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+                raise RequestError(403, "Демо доступно только по локальному адресу.")
+            if self.command == "GET" and self.path in STATIC:
+                filename, mime = STATIC[self.path]
+                return self.respond(200, (ROOT / filename).read_bytes(), mime)
+            if self.command == "GET" and self.path == "/api/mode":
+                mode = {"demo": demo, "trial": trial}
+                if support:
+                    mode["support_url"] = f"https://t.me/{support}"
+                return self.respond(200, mode)
+            if self.command == "GET" and self.path.startswith("/api/chart/"):
+                import market
+                key = tuple(self.path.split("/")[3:])
+                if key not in market.locks:
+                    raise RequestError(404, "Пара не поддерживается.")
+                if not demo:
+                    telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                points = market.chart(*key)
+                if not points:
+                    raise RequestError(503, "Свежие данные Kraken временно недоступны.")
+                return self.respond(200, {"points": points})
+            overview = re.fullmatch(r"/api/wallets/([A-Za-z0-9_]+)/overview", self.path)
+            if self.path == "/api/access" or self.path.startswith("/api/admin/"):
+                actor = 1 if demo else telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                if self.path == "/api/access":
+                    return self.respond(200, {"admin": admin.allowed(actor)})
+                admin.authorize(actor)
+                if self.command == "GET" and self.path == "/api/admin/wallets":
+                    return self.respond(200, admin.dashboard(actor))
+                detail = re.fullmatch(r"/api/admin/wallets/([A-Za-z0-9_]+)", self.path)
+                if self.command == "GET" and detail:
+                    return self.respond(200, admin.details(actor, detail[1]))
+                if self.command == "POST" and self.path == "/api/admin/actions":
+                    return self.respond(200, admin.apply(actor, self.read_json()))
+                raise RequestError(404, "Раздел не найден.")
+            if self.path not in {"/api/wallets", "/api/transfers", "/api/transfers/preview"} and not overview:
+                raise RequestError(404, "Страница не найдена.")
+            account_id = 1 if demo else telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+            if self.command == "GET" and overview:
+                return self.respond(200, ledger.overview(account_id, overview[1]))
+            if self.command == "GET" and self.path == "/api/wallets":
+                return self.respond(200, wallets.list(account_id))
+            if self.command != "POST" or overview:
+                raise RequestError(405, "Запрос этого типа не поддерживается.")
+            body = self.read_json()
+            if self.path == "/api/transfers/preview":
+                preview = ledger.preview(account_id, body.get("source"), body.get("recipient"),
+                                         body.get("currency"), body.get("amount"))
+                return self.respond(200, preview)
+            if self.path == "/api/transfers":
+                operation = ledger.transfer(
+                    account_id, body.get("source"), body.get("recipient"),
+                    body.get("currency"), body.get("amount"), body.get("request_id"),
+                )
+                return self.respond(200, operation)
+            self.respond(HTTPStatus.CREATED, wallets.create(account_id, body.get("username")))
+
+        def read_json(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
+                    raise ValueError
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError
+            except ValueError:
+                raise RequestError(400, "Не удалось прочитать запрос.") from None
+            return body
+
+
+    return Handler
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--trial', action='store_true', help='Тестовая версия с авторизацией Telegram')
+    mode.add_argument("--demo", action="store_true", help="Локальный режим с отдельной тестовой базой")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument('--open-browser', action='store_true')
+    options = parser.parse_args()
+    token = ""
+    support = ""
+    owner = None
+    if not options.demo:
+        if CONFIG.exists():
+            config = json.loads(CONFIG.read_text(encoding="utf-8"))
+            token = config.get("token", "")
+            owner = config.get("admin_id")
+            candidate = config.get("support_username", "")
+            if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_]{5,32}", candidate):
+                support = candidate
+        if not token:
+            parser.error("Сначала сохрани токен через SETTINGS.bat.")
+    db_name = "picco.sqlite3"
+    if options.demo:
+        db_name = "picco-demo.sqlite3"
+    elif options.trial:
+        db_name = "picco-trial.sqlite3"
+    db = ROOT / db_name
+    handler = make_handler(Wallets(db), token, options.demo, options.trial, support, owner)
+    with ThreadingHTTPServer(("127.0.0.1", options.port), handler) as server:
+        url = f'http://127.0.0.1:{server.server_port}'
+        print(f'PiccoWallet: {url}', flush=True)
+        if options.open_browser:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
+

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d15">
+  <title>PiccoWallet</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script defer src="/controls.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="brand-defs" aria-hidden="true">
+    <defs>
+      <linearGradient id="ice" x2="0" y2="1">
+        <stop stop-color="#a4eaff"/>
+        <stop offset=".46" stop-color="#26baff"/>
+        <stop offset="1" stop-color="#0067db"/>
+      </linearGradient>
+      <path id="diamond" fill="url(#ice)" fill-rule="evenodd"
+        d="M25 0H105L130 29V57L65 128 0 57V29Z
+           M43 15H84Q89 15 93 19L101 27Q104 30 104 35V41Q104 46 101 49L92 58Q89 62 83 62H61V94Q61 101 62 106Q43 95 43 79Z
+           M61 28V49H79Q82 49 84 47L89 42Q91 38 88 35L83 30Q81 28 79 28Z"/>
+    </defs>
+  </svg>
+  <div id="splash" aria-hidden="true">
+    <svg width="100" height="100" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>
+    <strong>PiccoWallet</strong>
+  </div>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg><h1>Picco<span>Wallet</span></h1></div>
+      <span class="mode-badge" id="demo" hidden>Демо</span>
+      <button class="icon-button" id="settings" type="button" aria-label="Настройки" title="Настройки" hidden><span class="icon i-settings" aria-hidden="true"></span></button>
+    </header>
+
+    <main>
+      <p id="status" class="notice" role="status">Загружаем кошельки…</p>
+      <form class="panel registration" id="create" hidden>
+        <h2>Создать кошелёк</h2>
+        <label for="username">Имя кошелька</label>
+        <input id="username" required minlength="5" maxlength="12"
+               pattern="[A-Za-z][A-Za-z0-9_]{4,11}" autocomplete="off"
+               autocapitalize="off" spellcheck="false" aria-describedby="hint">
+        <p id="hint" class="muted small">5–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
+        <button class="primary">Создать кошелёк</button>
+      </form>
+
+      <div id="dashboard" hidden>
+        <section id="screen-wallet" aria-label="Кошелёк">
+          <div class="balance-card">
+            <h2>Общий баланс</h2>
+            <button type="button" id="visibility" class="icon-button visibility" aria-label="Скрыть баланс" aria-pressed="false" title="Скрыть баланс"><span class="icon i-eye" aria-hidden="true"></span></button>
+            <p class="total" id="total" aria-live="polite">—</p>
+            <p class="balance-note" id="balance-note">Внутренний баланс</p>
+            <button class="wallet-picker" type="button" id="wallet-picker" aria-label="Выбрать кошелёк">
+              <span id="wallet-name"></span><span id="wallet-address"></span><span class="icon i-chevron-down" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="quick-actions" aria-label="Действия с кошельком">
+            <button type="button" data-action="send"><span class="action-icon"><span class="icon i-arrow-up-right" aria-hidden="true"></span></span>Отправить</button>
+            <button type="button" data-action="receive"><span class="action-icon"><span class="icon i-arrow-down-left" aria-hidden="true"></span></span>Получить</button>
+            <button type="button" data-action="scan"><span class="action-icon"><span class="icon i-scan-qr-code" aria-hidden="true"></span></span>Скан QR</button>
+            <button type="button" data-action="rates"><span class="action-icon"><span class="icon i-chart-no-axes-combined" aria-hidden="true"></span></span>Курсы</button>
+          </div>
+
+          <div class="service-strip" aria-label="Информация">
+            <button type="button" data-action="fees"><span class="service-icon fee-icon"><span class="battery" aria-hidden="true"></span></span><span>Комиссии</span><span class="chevron"><span class="icon i-chevron-right" aria-hidden="true"></span></span></button>
+            <button type="button" data-action="support"><span class="service-icon"><span class="icon i-headphones" aria-hidden="true"></span></span><span>Поддержка</span><span class="chevron"><span class="icon i-chevron-right" aria-hidden="true"></span></span></button>
+          </div>
+
+          <section id="tokens" class="assets" aria-labelledby="tokens-title">
+            <div class="section-head">
+              <h2 id="tokens-title">Токены</h2>
+              <div class="tools">
+                <button class="icon-button" type="button" data-action="rates" aria-label="Графики и курсы" title="Графики и курсы"><span class="icon i-activity" aria-hidden="true"></span></button>
+                <button class="icon-button" type="button" id="search-toggle" aria-label="Поиск токенов" aria-expanded="false" aria-controls="token-search" title="Поиск токенов"><span class="icon i-search" aria-hidden="true"></span></button>
+                <button class="icon-button" type="button" id="sort" aria-label="Сортировать по балансу" aria-pressed="false" title="Сортировать по балансу"><span class="icon i-arrow-down-wide-narrow" aria-hidden="true"></span></button>
+              </div>
+            </div>
+            <input id="token-search" type="search" placeholder="Название или тикер" aria-label="Поиск токенов" hidden>
+            <p id="overview-status" class="notice" role="status"></p>
+            <div class="asset-head" aria-hidden="true"><span>Актив · цена</span><span>24 ч</span><span>Баланс</span></div>
+            <ul id="balances" class="token-list"></ul>
+            <p id="empty-assets" class="empty" hidden>Токены не найдены.</p>
+          </section>
+        </section>
+
+        <section class="page-section" id="screen-history" aria-labelledby="history-title" hidden>
+          <h2 id="history-title">История</h2>
+          <p id="history-status" class="notice" role="status"></p>
+          <p id="empty-history" class="empty" hidden>Операций пока нет.</p>
+          <ul id="history" class="history-list"></ul>
+        </section>
+        <section class="page-section" id="screen-exchange" aria-labelledby="exchange-title" hidden>
+          <h2 id="exchange-title">Обмен</h2>
+          <p class="empty">Обмен появится после подключения рыночных курсов.</p>
+        </section>
+        <section class="page-section" id="screen-services" aria-labelledby="services-title" hidden>
+          <h2 id="services-title">Сервисы</h2>
+          <div class="service-list">
+            <button type="button" class="secondary" id="admin" hidden>Админ-панель</button>
+            <button class="secondary" type="button" data-action="rates">Курсы валют</button>
+            <button class="secondary" type="button" data-action="fees">Комиссии</button>
+            <button class="secondary" type="button" data-action="support">Поддержка</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <nav id="navigation" class="bottom-nav" aria-label="Разделы PiccoWallet" hidden>
+      <button data-screen="wallet" type="button" aria-current="page"><span class="icon i-wallet" aria-hidden="true"></span>Кошелёк</button>
+      <button data-screen="history" type="button"><span class="icon i-history" aria-hidden="true"></span>История</button>
+      <button data-screen="exchange" type="button"><span class="icon i-arrow-left-right" aria-hidden="true"></span>Обмен</button>
+      <button data-screen="services" type="button"><span class="icon i-layout-grid" aria-hidden="true"></span>Сервисы</button>
+    </nav>
+  </div>
+
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-head"><h2 id="sheet-title"></h2><button class="icon-button" id="close-sheet" type="button" aria-label="Закрыть"><span class="icon i-x" aria-hidden="true"></span></button></div>
+    <div id="sheet-content"></div>
+  </dialog>
+  <template id="fees-template">
+    <div class="fee-calculator">
+      <p class="muted small">Расчёт по своей ставке</p>
+      <label>Сумма в USDT
+        <input name="principal" value="100" inputmode="decimal" maxlength="24" autocomplete="off">
+      </label>
+      <label>Комиссия в процентах
+        <input name="rate" value="1" inputmode="decimal" maxlength="12" autocomplete="off">
+      </label>
+      <div class="fee-result" role="status" aria-live="polite">
+        <p class="fee-error"></p>
+        <div class="fee-values">
+          <span>Комиссия</span>
+          <strong class="fee-value"></strong>
+          <p>После удержания останется <b class="fee-net"></b></p>
+        </div>
+      </div>
+      <p class="fee-caption">Переводы внутри PiccoWallet бесплатны. Ставка применяется только в калькуляторе.</p>
+    </div>
+  </template>
+  <template id="transfer-template">
+    <form class="transfer-form">
+      <label>Получатель<input name="recipient" maxlength="80" placeholder="@имя или внутренний адрес" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label>Валюта<select name="currency" required></select></label>
+      <label>Сумма<input name="amount" inputmode="decimal" maxlength="31" placeholder="0,00" required></label>
+      <p class="notice" role="status"></p>
+      <button class="primary">Проверить перевод</button>
+    </form>
+  </template>
+</body>
+</html>
+
