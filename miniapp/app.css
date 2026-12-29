@@ -666,3 +666,12 @@ main:has(#pin-panel:not([hidden])) { padding-bottom:12px; }
 .asset-choice span>* { display:block;width:30px;height:30px }
 .estimate { background:#14263a; color:#ace4ff; padding:16px; border-radius:15px; overflow-wrap:anywhere }
 .draft:not([hidden]) { display:grid;place-items:center;text-align:center;text-decoration:none }
+
+.sheet-list .estimate {display:block; background:linear-gradient(112deg,#15283f,#101d30);border:1px solid #26425e;font-weight:600;font-variant-numeric:tabular-nums;padding:13px 15px}
+.sheet-list output.estimate + output.estimate {color:#96eed5;border-color:#235054;background:linear-gradient(115deg,#113339,#122231)}
+.sheet-list small:empty {display:none}
+.sheet-list a:not(.draft) {color:#a7dfff;font-size:14px}
+.payout {box-shadow:inset 0 1px #ffffff08,0 6px 16px #02091333}
+.payout b {box-shadow:inset 0 1px #ffffff14}
+.payout:active {transform:scale(.987)}
+.sheet-list .primary:disabled {opacity:.52}
