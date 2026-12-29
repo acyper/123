@@ -118,10 +118,116 @@ async function adminPanel() {
     }
     searchBox.oninput = filter;
     filter();
-    showSheet("Админ-панель", [summary, searchBox, list]);
+    const mine = result.wallets.filter(w => w.telegram_id === result.owner);
+    const totals = Object.entries(result.totals).map(([c,v]) => formatAmount(v)+" "+c);
+    const balance = el("p", "Мои кошельки · "+mine.length+" · "+
+      (balancesHidden ? "•••" : totals.join(" · ") || "Нулевой баланс"), "muted");
+    const journal = action("Журнал переводов", () => adminJournal(mine), "primary");
+    const recent = el("div", undefined, "sheet-list");
+    showSheet("Админ-панель", [balance, journal, recent, summary, searchBox, list]);
+    request("/api/admin/journal", {}).then(page => {
+      for (const entry of page.items.slice(0,3)) {
+        recent.append(journalRow(entry, () => adminJournal(mine, entry.id)));
+      }
+    }).catch(error => announce(recent,error.message,true));
   } catch (error) {
     announce(status, error.message, true);
   }
+}
+
+const journalKinds = {transfer:"Перевод", credit:"Начисление", debit:"Списание", reverse:"Компенсация"};
+
+function journalRow(entry, open) {
+  const row = action("", open, "journal-row");
+  const parties = [entry.from,entry.to].map(name => name ? "@"+name : "Система");
+  const addresses = [entry.source,entry.recipient].filter(Boolean).map(shortAddress);
+  row.append(el("small", new Date(entry.created_at).toLocaleString("ru-RU")+" · "+journalKinds[entry.kind]),
+    el("strong", formatAmount(entry.amount)+" "+entry.currency),
+    el("span",parties.join(" → ")), el("small",addresses.join(" → ")));
+  if (entry.reason) row.append(el("small",entry.reason));
+  return row;
+}
+
+function adminJournal(mine, initialId) {
+  const form = el("form", undefined, "journal-form");
+  const list = el("div", undefined, "sheet-list");
+  const status = el("p", "", "notice");
+  const more = action("Показать ещё", () => load(false));
+  const content = [action("К панели", adminPanel),form,list,status,more];
+  const title = "Журнал переводов";
+  function field(tag, name, label, options) {
+    const control = el(tag);
+    control.name = name;
+    control.setAttribute("aria-label",label);
+    if (options) {
+      control.add(new Option(label,""));
+      for (const [value,text] of options) control.add(new Option(text,value));
+    }
+    form.append(control);
+    return control;
+  }
+  const query = field("input","query","Поиск по имени или адресу");
+  query.type = "search";
+  query.placeholder = "@имя или адрес";
+  field("select","wallet","Мои кошельки",mine.map(w=>[w.address,"@"+w.username]));
+  field("select","currency","Все валюты",Object.keys(tokens).map(c=>[c,c]));
+  field("select","kind","Все операции",Object.entries(journalKinds));
+  const period = field("select","period","За всё время",[[1,"За сутки"],[7,"За 7 дней"],[30,"За 30 дней"]]);
+  const reset = action("Сбросить",()=>{form.reset();load(true);});
+  form.append(reset);
+  let version = 0, filters, cursor, timer;
+  async function load(first) {
+    clearTimeout(timer);
+    if (first) {
+      list.replaceChildren();
+      filters = Object.fromEntries(new FormData(form));
+      filters.query = query.value.trim().replace(/^@/,"");
+      if (period.value) filters.start = new Date(Date.now()-Number(period.value)*86400000).toISOString();
+      cursor = null;
+    }
+    const current = ++version;
+    more.hidden = true;
+    announce(status,"Загружаем операции…");
+    try {
+      const page = await request("/api/admin/journal",{...filters,before:cursor});
+      if (current !== version) return;
+      for (const entry of page.items) list.append(journalRow(entry,()=>details(entry.id)));
+      cursor = page.next;
+      more.hidden = !cursor;
+      announce(status,list.children.length ? "" : "Операций не найдено.");
+    } catch (error) {
+      if (current === version) recovery(status,error.message,()=>load(first));
+    }
+  }
+  async function details(id) {
+    const scroll = sheetContent.scrollTop;
+    const back = action("К журналу",()=>{
+      showSheet(title,content);
+      sheetContent.scrollTop = scroll;
+    });
+    const box = el("div",undefined,"sheet-list");
+    showSheet("Операция №"+id,[back,box]);
+    announce(box,"Загружаем…");
+    try {
+      const {items:[entry]} = await request("/api/admin/journal",{id});
+      if (!entry) throw new Error("Операция не найдена.");
+      box.replaceChildren(el("strong",journalKinds[entry.kind]+" · "+formatAmount(entry.amount)+" "+entry.currency),
+        el("small",new Date(entry.created_at).toLocaleString("ru-RU")+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone,"muted"));
+      for (const [side,label,name] of [["source","Отправитель",entry.from],["recipient","Получатель",entry.to]]) {
+        if (!entry[side]) continue;
+        box.append(el("strong",label+" · @"+name),el("code",entry[side]),
+          el("p","Баланс до и после · "+entry.balances[side].map(formatAmount).join(" → ")+" "+entry.currency,"muted"));
+      }
+      if (entry.actor) box.append(el("p","Администратор · "+entry.actor),el("p","Основание · "+entry.reason));
+      if (entry.reverses) box.append(el("p","Компенсация операции №"+entry.reverses));
+    } catch (error) { announce(box,error.message,true); }
+  }
+  form.onsubmit = event => {event.preventDefault();load(true);};
+  form.onchange = event => {if (event.target !== query) load(true);};
+  query.oninput = () => {clearTimeout(timer); timer=setTimeout(()=>load(true),250);};
+  showSheet(title,content);
+  load(true);
+  if (initialId) details(initialId);
 }
 
 async function adminWallet(wallet, owner) {

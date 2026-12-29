@@ -534,8 +534,10 @@ async function start() {
     supportUrl = mode.support_url || "";
     wallets = await request("/api/wallets");
     const access = request("/api/access").then(({ admin }) => {
-      $("#admin").hidden = !admin;
-      if (admin) $("#admin").onclick = () => adminPanel();
+      for (const button of [$("#admin"), $("#wallet-admin")]) {
+        button.hidden = !admin;
+        if (admin) button.onclick = () => adminPanel();
+      }
     }).catch(() => { $("#admin").hidden = true; });
     if (wallets.length) await openWallet(wallets[0]);
     else registration.hidden = false;

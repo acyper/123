@@ -28,7 +28,76 @@ class Admin:
             """)}
             wallets = [dict(row, blocked=row["telegram_id"] in blocked)
                        for row in db.execute("SELECT telegram_id, username, address FROM wallets ORDER BY rowid DESC")]
-            return {"wallets": wallets, "owner": actor}
+            totals = {}
+            for wallet in wallets:
+                if wallet["telegram_id"] == actor:
+                    for code, units in balance_units(db, wallet["address"]).items():
+                        if units:
+                            totals[code] = totals.get(code, 0) + units
+            return {"wallets": wallets, "owner": actor,
+                    "totals": {c: format_units(c, n) for c, n in totals.items()}}
+
+    def journal(self, actor, filters):
+        self.authorize(actor)
+        params = {"owner": actor}
+        conditions = ["(sender.telegram_id=:owner OR receiver.telegram_id=:owner)"]
+        for key, clause in {
+            "before": "ledger.id < :before", "id": "ledger.id = :id",
+            "currency": "ledger.currency = :currency",
+            "kind": "COALESCE(event.action, CASE WHEN ledger.source IS NULL THEN 'credit' WHEN ledger.recipient IS NULL THEN 'debit' ELSE 'transfer' END) = :kind",
+            "start": "ledger.created_at >= :start", "end": "ledger.created_at < :end",
+            "wallet": "(ledger.source=:wallet OR ledger.recipient=:wallet)",
+            "query": """(instr(lower(sender.username),lower(:query)) OR
+                         instr(lower(receiver.username),lower(:query)) OR
+                         instr(ledger.source,:query) OR instr(ledger.recipient,:query))""",
+        }.items():
+            value = filters.get(key)
+            if value is None or value == "":
+                continue
+            if key in ("before", "id"):
+                if type(value) is not int or not 0 < value < 2**63:
+                    raise LedgerError(400, "Неверный номер операции.")
+            elif not isinstance(value, str) or len(value) > 100:
+                raise LedgerError(400, "Неверный фильтр.")
+            conditions.append(clause)
+            params[key] = value
+        sql = OPERATIONS + """
+            LEFT JOIN admin_log event ON event.entry=ledger.id
+            WHERE """ + " AND ".join(conditions) + " ORDER BY ledger.id DESC LIMIT 31"
+        with closing(self.wallets.connect()) as db, db:
+            db.execute("BEGIN")
+            rows = db.execute(sql, params).fetchall()
+            items = []
+            for row in rows[:30]:
+                event = db.execute("SELECT * FROM admin_log WHERE entry=?", (row["id"],)).fetchone()
+                kind = "transfer" if row["source"] and row["recipient"] else (
+                    "credit" if row["recipient"] else "debit")
+                item = dict(operation_data(row), source=row["source"], recipient=row["recipient"],
+                            kind=event["action"] if event else kind,
+                            reason=event["reason"] if event else "")
+                if "id" in params:
+                    item["actor"] = event["actor"] if event else None
+                    item["reverses"] = event["reverses"] if event else None
+                    item["balances"] = self.entry_balances(db, row)
+                items.append(item)
+            return {"items": items, "next": items[-1]["id"] if len(rows) > 30 else None}
+
+    @staticmethod
+    def entry_balances(db, row):
+        code = row["currency"]
+        result = {}
+        for side in ("source", "recipient"):
+            address = row[side]
+            if not address:
+                continue
+            previous = db.execute("""
+                SELECT source, units FROM ledger WHERE id < ? AND currency = ?
+                AND (source = ? OR recipient = ?)
+            """, (row["id"], code, address, address))
+            before = sum(int(r["units"]) * (-1 if r["source"] == address else 1) for r in previous)
+            after = before + int(row["units"]) * (-1 if side == "source" else 1)
+            result[side] = [format_units(code, n) for n in (before, after)]
+        return result
 
     def details(self, actor, address):
         self.authorize(actor)

@@ -196,8 +196,10 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 raise RequestError(403, "Источник запроса не разрешён.")
             if demo and self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
                 raise RequestError(403, "Демо доступно только по локальному адресу.")
-            if self.command == "GET" and self.path in STATIC:
-                filename, mime = STATIC[self.path]
+            asset = self.path.partition("?")[0]
+            if self.command == "GET" and asset in STATIC:
+                self.path = asset
+                filename, mime = STATIC[asset]
                 return self.respond(200, (ROOT / filename).read_bytes(), mime)
             if self.command == "GET" and self.path == "/api/mode":
                 mode = {"demo": demo, "trial": trial}
@@ -221,6 +223,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if self.path == "/api/access":
                     return self.respond(200, {"admin": admin.allowed(actor)})
                 admin.authorize(actor)
+                if self.command == "POST" and self.path == "/api/admin/journal":
+                    return self.respond(200, admin.journal(actor, self.read_json()))
                 if self.command == "GET" and self.path == "/api/admin/wallets":
                     return self.respond(200, admin.dashboard(actor))
                 detail = re.fullmatch(r"/api/admin/wallets/([A-Za-z0-9_]+)", self.path)
