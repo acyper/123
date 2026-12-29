@@ -79,6 +79,13 @@ class NotificationTests(unittest.TestCase):
         op = self.ledger.transfer(123, self.one, self.two, "GRAM", "1", uuid4().hex)
         message, = self.drain()
         self.assertIn("между своими", message["text"])
+        self.adjust("reverse", "GRAM", entry=op["id"])
+        self.adjust("debit", "GRAM")
+        self.adjust("credit", "GRAM")
+        for message, text in zip(self.drain(), ["Отмена", "Списание", "Начисление"], strict=True):
+            self.assertIn(text, message["text"])
+            self.assertNotIn("Private admin note", message["text"])
+            self.assertEqual(message["chat_id"], 123)
 
     def test_swap_is_one_receipt(self):
         with patch("market.usd_prices", return_value={
@@ -95,14 +102,6 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("Обмен валют", messages[0]["text"])
         self.assertIn("−1 GRAM", messages[0]["text"])
         self.assertIn("+199 RUB", messages[0]["text"])
-        self.adjust("reverse", "GRAM", entry=op["id"])
-        self.adjust("debit", "GRAM")
-        self.adjust("credit", "GRAM")
-        for message, text in zip(self.drain(), ["Отмена", "Списание", "Начисление"], strict=True):
-            self.assertIn(text, message["text"])
-            self.assertNotIn("Private admin note", message["text"])
-            self.assertEqual(message["chat_id"], 123)
-
     def test_exchange_rate_retry_and_frozen_threshold(self):
         for amount in ("0.199999", "0.2"):
             self.ledger.transfer(123, self.one, self.bob, "USDT", amount, uuid4().hex)
