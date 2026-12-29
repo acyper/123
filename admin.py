@@ -159,6 +159,8 @@ class Admin:
                     original = db.execute("SELECT * FROM ledger WHERE id=?", (reverses,)).fetchone()
                     if not original or address not in (original["source"], original["recipient"]):
                         raise LedgerError(404, "Операция не найдена.")
+                    if db.execute("SELECT 1 FROM swaps WHERE ? IN (debit,credit)", (reverses,)).fetchone():
+                        raise LedgerError(409, "Нельзя отменить одну сторону обмена.")
                     if db.execute("SELECT 1 FROM admin_log WHERE reverses=? OR (entry=? AND reverses IS NOT NULL)",
                                   (reverses, reverses)).fetchone():
                         raise LedgerError(409, "Операция уже отменена или сама является отменой.")

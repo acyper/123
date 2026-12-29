@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d15">
   <title>PiccoWallet</title>
-  <link rel="stylesheet" href="/app.css?v=review1">
+  <link rel="stylesheet" href="/app.css?v=swap2">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=outside1"></script>
-  <script defer src="/controls.js?v=review1"></script>
-  <script defer src="/preferences.js?v=pin1"></script>
-  <script defer src="/app.js?v=review1"></script>
+  <script defer src="/language.js?v=swap2"></script>
+  <script defer src="/controls.js?v=swap2"></script>
+  <script defer src="/preferences.js?v=swap2"></script>
+  <script defer src="/app.js?v=swap2"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -24,15 +24,16 @@
         d="M25 0H105L130 29V57L65 128 0 57V29Z
            M43 15H84Q89 15 93 19L101 27Q104 30 104 35V41Q104 46 101 49L92 58Q89 62 83 62H61V94Q61 101 62 106Q43 95 43 79Z
            M61 28V49H79Q82 49 84 47L89 42Q91 38 88 35L83 30Q81 28 79 28Z"/>
+    <path id="snowcap" fill="#effaff" d="M7 25Q9 12 23 10Q28 -3 44 2Q55 -7 69 1Q80 -4 92 3Q114 0 121 18Q112 23 104 18Q99 17 99 24Q96 32 91 23L89 15Q76 11 67 14L39 13Q34 13 34 21Q30 30 25 21Q17 27 7 25Z"/>
     </defs>
   </svg>
   <div id="splash" aria-hidden="true">
-    <svg width="100" height="100" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>
+    <svg width="100" height="100" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
     <strong>PiccoWallet</strong>
   </div>
   <div class="shell">
     <header class="masthead">
-      <div class="brand"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg><h1>Picco<span>Wallet</span></h1></div>
+      <div class="brand"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg><h1>Picco<span>Wallet</span></h1></div>
       <select hidden id="language" aria-label="Язык / Language"><option value="ru">RU</option><option value="en">EN</option></select>
       <button id="lang-chip" class="chip" type="button" aria-label="Язык / Language"></button>
       <span class="mode-badge" id="demo" hidden>Демо</span>
@@ -44,7 +45,7 @@
       <section id="pin-panel" hidden></section>
       <section id="welcome" hidden>
         <div class="welcome-brand">
-          <svg width="106" height="106" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>
+          <svg width="106" height="106" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
           <h1>PiccoWallet</h1>
         </div>
         <button id="welcome-create" class="primary" type="button">Создать новый кошелёк</button>
@@ -104,7 +105,7 @@
             <button type="button" data-action="send"><span class="action-icon"><span class="icon i-arrow-up-right" aria-hidden="true"></span></span>Отправить</button>
             <button type="button" data-action="receive"><span class="action-icon"><span class="icon i-arrow-down-left" aria-hidden="true"></span></span>Получить</button>
             <button type="button" data-action="scan"><span class="action-icon"><span class="icon i-scan-qr-code" aria-hidden="true"></span></span>Скан QR</button>
-            <button type="button" data-action="rates"><span class="action-icon"><span class="icon i-chart-no-axes-combined" aria-hidden="true"></span></span>Курсы</button>
+            <button type="button" data-action="swap"><span class="action-icon"><span class="icon i-arrow-left-right" aria-hidden="true"></span></span>Обмен</button>
           </div>
 
           <section id="tokens" class="assets" aria-labelledby="tokens-title">
@@ -130,8 +131,8 @@
           <ul id="history" class="history-list"></ul>
         </section>
         <section class="page-section" id="screen-exchange" aria-labelledby="exchange-title" hidden>
-          <h2 id="exchange-title">Обмен</h2>
-          <p class="empty">Обмен пока недоступен.</p>
+          <h2 id="exchange-title">Выводы</h2>
+          <div class="sheet-list" id="payouts"></div>
         </section>
         <section class="page-section" id="screen-services" aria-labelledby="services-title" hidden>
           <h2 id="services-title">Сервисы</h2>
@@ -144,7 +145,7 @@
     <nav id="navigation" class="bottom-nav" aria-label="Разделы PiccoWallet" hidden>
       <button data-screen="wallet" type="button" aria-current="page"><span class="icon i-wallet" aria-hidden="true"></span>Кошелёк</button>
       <button data-screen="history" type="button"><span class="icon i-history" aria-hidden="true"></span>История</button>
-      <button data-screen="exchange" type="button"><span class="icon i-arrow-left-right" aria-hidden="true"></span>Обмен</button>
+      <button data-screen="exchange" type="button"><span class="icon i-arrow-up-right" aria-hidden="true"></span>Выводы</button>
       <button data-screen="services" type="button"><span class="icon i-layout-grid" aria-hidden="true"></span>Сервисы</button>
     </nav>
   </div>
@@ -162,14 +163,15 @@
               <stop stop-color="#fff"/><stop offset=".32" stop-color="#72e4ff"/>
               <stop offset=".57" stop-color="#3996ee"/><stop offset=".78" stop-color="#a1afff"/><stop offset="1" stop-color="#56fff1"/>
             </linearGradient>
-          </defs>
+          <path id="snowcap" fill="#effaff" d="M7 25Q9 12 23 10Q28 -3 44 2Q55 -7 69 1Q80 -4 92 3Q114 0 121 18Q112 23 104 18Q99 17 99 24Q96 32 91 23L89 15Q76 11 67 14L39 13Q34 13 34 21Q30 30 25 21Q17 27 7 25Z"/>
+    </defs>
           <path fill="url(#foil)" d="M32 4H128L156 37V68L80 148 4 68V37Z"/>
           <path fill="#fff" opacity=".66" d="M4 37 32 4 49 37ZM49 37 80 4 111 37Z M111 37 156 37 127 68Z"/>
           <path fill="#0048a6" opacity=".72" d="M32 4H80L49 37ZM111 37 128 4 156 37ZM4 37 32 68 4 68ZM49 37 80 68H32ZM80 68 111 37 127 68ZM32 68 80 148V68ZM127 68 156 68 80 148Z"/>
           <path fill="#0f2c69" opacity=".72" d="M4 68H32L80 148ZM80 68H127L80 148Z"/>
           <path fill="none" stroke="#dcfaff" opacity=".6" d="M4 37H156L127 68H32ZM32 4 49 37 32 68 80 148 127 68 111 37 128 4M49 37 80 4 111 37 80 68Z"/>
         </svg>
-        <div class="card-brand"><svg width="24" height="24" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>PiccoWallet</div>
+        <div class="card-brand"><svg width="24" height="24" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>PiccoWallet</div>
         <div class="card-value">
           <strong id="card-total"></strong>
           <p id="card-note"></p>

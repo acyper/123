@@ -1,6 +1,8 @@
 """Append-only accounting for internal, non-blockchain PiccoWallet balances."""
 from contextlib import closing
 import re
+import time
+from fractions import Fraction
 
 
 PRECISION = {
@@ -22,6 +24,11 @@ CREATE TABLE IF NOT EXISTS ledger (
     CHECK (source IS NULL OR source <> recipient),
     CHECK (source IS NOT NULL OR recipient IS NOT NULL),
     UNIQUE (source, request_id)
+);
+CREATE TABLE IF NOT EXISTS swaps (
+    debit INTEGER PRIMARY KEY REFERENCES ledger(id),
+    credit INTEGER UNIQUE NOT NULL REFERENCES ledger(id),
+    fee TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS admin_log (
     id INTEGER PRIMARY KEY,
@@ -98,6 +105,8 @@ def resolve_recipient(db, source, recipient):
     if not isinstance(recipient, str) or not 1 <= len(recipient.strip()) <= 80:
         raise LedgerError(400, "Укажи имя или внутренний адрес получателя.")
     recipient = recipient.strip()
+    if len(recipient) > 12 and not recipient.startswith(("@", "PiC")):
+        raise LedgerError(400, "Внешняя сеть не поддерживается. Средства не списаны.")
     wallet = db.execute(
         "SELECT telegram_id, username, address FROM wallets WHERE address = ? OR username = ?",
         (recipient, recipient.removeprefix("@")),
@@ -185,6 +194,48 @@ class Ledger:
             )
             return operation_data(db.execute(OPERATIONS + " WHERE ledger.id = ?", (entry.lastrowid,)).fetchone())
 
+    def swap(self, actor, body, commit=False):
+        import market
+        address, src, dst = (body.get(k) for k in ("source", "currency", "target"))
+        units = amount_units(src, body.get("amount"))
+        key = body.get("request_id")
+        if not isinstance(dst, str) or dst not in PRECISION or dst == src:
+            raise LedgerError(400, "Выбери другую валюту.")
+        if not isinstance(key, str) or not REQUEST_ID.fullmatch(key):
+            raise LedgerError(400, "Создай запрос заново.")
+        prices = market.usd_prices()
+        with closing(self.wallets.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            check_active(db, actor)
+            owned_wallet(db, actor, address)
+            old = db.execute("""SELECT d.currency, d.units, c.currency target, c.units output, s.fee
+                FROM ledger d LEFT JOIN swaps s ON s.debit=d.id LEFT JOIN ledger c ON c.id=s.credit
+                WHERE d.source=? AND d.request_id=?""", (address, key)).fetchone()
+            if old:
+                if (old["currency"], old["units"], old["target"]) != (src, str(units), dst):
+                    raise LedgerError(409, "Запрос уже использован.")
+                return dict(receive=format_units(dst, int(old["output"])), fee=old["fee"])
+            if balance_units(db, address)[src] < units:
+                raise LedgerError(409, "Недостаточно средств.")
+            if any(k not in prices or time.time()-prices[k]["time"] > 120 for k in (src,dst)):
+                raise LedgerError(503, "Нет свежего курса. Попробуй позже.")
+            rate = Fraction(prices[src]["price"]) / Fraction(prices[dst]["price"])
+            # 0.5%, rounded up to the smallest source unit
+            fee = (units + 199) // 200
+            output = (units-fee) * rate * 10**PRECISION[dst] // 10**PRECISION[src]
+            if units < 200 or output <= 0:
+                raise LedgerError(400, "Увеличь сумму обмена.")
+            result = dict(receive=format_units(dst, output), fee=format_units(src, fee))
+            if commit:
+                if body.get("receive") != result["receive"]:
+                    raise LedgerError(409, "Курс изменился. Пересчитай сумму.")
+                debit = db.execute("INSERT INTO ledger(source,currency,units,request_id) VALUES(?,?,?,?)",
+                                   (address,src,str(units),key)).lastrowid
+                credit = db.execute("INSERT INTO ledger(recipient,currency,units) VALUES(?,?,?)",
+                                    (address,dst,str(output))).lastrowid
+                db.execute("INSERT INTO swaps VALUES(?,?,?)", (debit,credit,result["fee"]))
+            return result
+
     def preview(self, account_id, source, recipient, currency, amount):
         units = amount_units(currency, amount)
         with closing(self.wallets.connect()) as db, db:
@@ -202,16 +253,17 @@ class Ledger:
             owned_wallet(db, account_id, address)
             balances = balance_units(db, address)
             rows = db.execute(
-                """SELECT l.*, s.username AS sender_name, r.username AS receiver_name,
+                """SELECT l.*, x.fee swap_fee, x.debit swap_id, s.username AS sender_name, r.username AS receiver_name,
                           EXISTS(SELECT 1 FROM admin_log WHERE reverses=l.id) AS reversed,
                           EXISTS(SELECT 1 FROM admin_log WHERE entry=l.id AND reverses IS NOT NULL) AS reversal
-                   FROM ledger l LEFT JOIN wallets s ON s.address=l.source
+                   FROM ledger l LEFT JOIN swaps x ON l.id IN (x.debit,x.credit) LEFT JOIN wallets s ON s.address=l.source
                    LEFT JOIN wallets r ON r.address=l.recipient
                    WHERE l.source=? OR l.recipient=? ORDER BY l.id DESC LIMIT 50""",
                 (address, address),
             )
             history = [
-                {**operation_data(row), "direction": "out" if row["source"] == address else "in",
+                {**operation_data(row), "swap": bool(row["swap_id"]),
+                 "fee": row["swap_fee"] if row["swap_id"] == row["id"] else "0", "direction": "out" if row["source"] == address else "in",
                  "source": row["source"], "recipient": row["recipient"],
                  "reversed": bool(row["reversed"]), "reversal": bool(row["reversal"])}
                 for row in rows

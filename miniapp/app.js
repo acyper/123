@@ -266,7 +266,7 @@ function drawHistory() {
       (outgoing ? "−" : "+") + formatAmount(operation.amount) + " " + operation.currency);
     title.dataset.direction = operation.direction;
     const party = outgoing ? operation.to : operation.from;
-    const description = party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
+    const description = operation.swap ? tr("Обмен") : party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
     const date = new Date(operation.created_at).toLocaleString(locale);
     const row = el("li");
     const detail = action("",()=>transactionDetail(operation), "history-detail");
@@ -597,7 +597,7 @@ const actions = {
     ]);
   },
   support,
-  rates: showRates,
+  swap: swapSheet,
   fees,
 };
 
@@ -973,3 +973,149 @@ function marketSheet(code, amount, icon) {
   }
   load("1");
 }
+
+function assetPicker(label, start) {
+  const row = el("label", label, "asset-choice");
+  const select = el("select");
+  select.append(...Object.keys(tokens).map(k=>new Option(k,k)));
+  select.value = start;
+  const icon = el("span");
+  const refresh = ()=>icon.replaceChildren(assetLogo(select.value));
+  select.addEventListener("change",refresh);
+  refresh();
+  row.append(icon,select);
+  return {row,select,refresh};
+}
+
+function swapSheet() {
+  const t = labelFor;
+  const pay = assetPicker(t("Отдаёте","You pay"),"USDT");
+  const get = assetPicker(t("Получаете","You receive"),"RUB");
+  const amount = el("input");
+  amount.inputMode = "decimal";
+  amount.placeholder = "0.00";
+  amount.setAttribute("aria-label",tr("Сумма"));
+  const info = el("small"), status = el("p","","notice");
+  const box = el("div",undefined,"sheet-list");
+  const reverse = action("⇅",()=>{
+    [pay.select.value,get.select.value] = [get.select.value,pay.select.value];
+    pay.refresh(); get.refresh(); reset();
+  },"flip-pair");
+  reverse.setAttribute("aria-label",t("Поменять местами","Reverse pair"));
+  let pending, version = 0;
+  function reset(){
+    version++; pending=null;
+    info.textContent = t("Доступно · ","Available · ")+(balancesHidden?"•••":data?.balances[pay.select.value]??"—")+" "+pay.select.value;
+    status.textContent="";
+    submit.disabled=false;
+    submit.textContent=t("Рассчитать","Get quote");
+  }
+  const submit = action("",async()=>{
+    const current=version;
+    const confirming=!!pending;
+    const body=pending || {source:active.address, currency:pay.select.value,target:get.select.value,
+      amount:amount.value.trim().replace(",","."),request_id:crypto.randomUUID()};
+    submit.disabled=true;
+    const controls=[pay.select,get.select,amount,reverse];
+    if(confirming) controls.forEach(c=>c.disabled=true);
+    try {
+      const result=await request(confirming?"/api/swap":"/api/swap/preview",body);
+      if(confirming) loadOverview();
+      if(current!==version || !box.isConnected || !sheet.open) return;
+      if(confirming){
+        showSheet(tr("Обмен"),[el("strong","+"+result.receive+" "+body.target),el("p",tr("Выполнено"))]);
+        return;
+      }
+      pending={...body,receive:result.receive};
+      announce(status,tr("Комиссия")+" · "+result.fee+" "+body.currency);
+      submit.textContent=t("Получить ","Receive ")+result.receive+" "+body.target;
+    } catch(e) {
+      if(current===version){
+        if(confirming && /Курс изменился|Rate changed/.test(e.message)) reset();
+        announce(status,e.message,true);
+      }
+    } finally {
+      if(current===version) submit.disabled=false;
+      controls.forEach(c=>c.disabled=false);
+    }
+  },"primary");
+  box.oninput=reset;
+  box.append(pay.row,amount,info,reverse,get.row,el("small",t("Внутренний обмен · комиссия 0,5% с округлением вверх","Internal swap · 0.5% fee rounded up")),status,submit);
+  reset();
+  showSheet(tr("Обмен"),[box]);
+}
+
+function payoutSheet(kind,title){
+  const t=labelFor, stars=kind==="stars";
+  const box=el("div",undefined,"sheet-list");
+  const asset=assetPicker(t("Средства","Source asset"),"RUB");
+  const amount=el("input"), recipient=el("input"), region=el("select");
+  const field=el("label",stars?t("Количество звёзд","Number of Stars"):tr("Сумма"));
+  amount.inputMode=stars?"numeric":"decimal";
+  amount.placeholder=stars?"100":"0.00";
+  field.append(amount);
+  if(kind==="card"){
+    region.append(...[t("Украина","Ukraine"),t("Беларусь","Belarus"),t("Евросоюз","European Union")].map(v=>new Option(v,v)));
+    region.setAttribute("aria-label",t("Регион","Region"));
+    box.append(region);
+  }
+  if(stars){
+    recipient.placeholder="@username";
+    recipient.maxLength=33;
+    box.append(recipient);
+  }
+  const result=el("strong","","estimate");
+  const link=el("a",t("Открыть черновик в поддержке","Open draft in support"),"primary draft");
+  link.onclick=e=>{
+    if(telegram?.openTelegramLink && telegram.initData){e.preventDefault();telegram.openTelegramLink(link.href);}
+  };
+  function calculate(){
+    link.hidden=true;
+    link.removeAttribute("href");
+    const code=asset.select.value, raw=amount.value.trim().replace(",",".");
+    const rate=code==="RUB"?1:Number(quote(code)?.price)/Number(quote("RUB")?.price);
+    result.textContent="—";
+    if(!rate){result.textContent=tr("Нет курса");return;}
+    if(!(stars?/^[1-9][0-9]{0,6}$/:/^[0-9]{1,12}([.][0-9]{1,18})?$/).test(raw)||Number(raw)<=0)return;
+    const rub=stars?Number(raw)*1.3:Number(raw)*rate;
+    const value=stars?rub/rate:Number(raw);
+    const fmt=n=>n.toLocaleString(locale,{maximumSignificantDigits:9});
+    result.textContent=stars?fmt(rub)+" ₽ ≈ "+fmt(value)+" "+code:
+      t("Комиссия ","Fee ")+fmt(rub*.02)+" ₽ · "+t("К получению ≈ ","Net ≈ ")+fmt(rub*.98)+" ₽";
+    if(stars&&!/^@[a-zA-Z][a-zA-Z0-9_]{4,31}$/.test(recipient.value.trim()))return;
+    const text=[t("Запрос на проверку доступности · ","Availability inquiry · ")+title,
+      kind==="card"?region.value:"",stars?raw+" Stars → "+recipient.value.trim():raw+" "+code,
+      result.textContent,t("Без оплаты","Unpaid")].filter(Boolean).join(" / ");
+    link.href="https://t.me/PiccoSupport?text="+encodeURIComponent(text);
+    link.hidden=false;
+  }
+  box.oninput=calculate;
+  box.append(asset.row,field,el("small",stars?"1 Star = 1,30 ₽":t("Комиссия 2% · оценка в рублях","2% fee · estimate in RUB")),result,
+    el("small",t("Это расчёт без списания. Отправьте черновик в чат и дождитесь ответа модератора. Выплата не гарантирована.","Estimate only. No debit. Send the draft in chat and wait for a moderator. Payout is not guaranteed.")),link);
+  calculate();
+  showSheet(title,[box]);
+}
+
+for(const [kind,title,desc] of [
+  ["sbp",labelFor("СБП","SBP"),labelFor("Банки России · 2%","Russian banks · 2%")],
+  ["card",labelFor("Иностранные карты","International cards"),labelFor("Украина, Беларусь, ЕС · 2%","Ukraine, Belarus, EU · 2%")],
+  ["stars","Telegram Stars",labelFor("По имени пользователя · 1,30 ₽","By username · 1.30 RUB")]
+]){
+  const button=action("",()=>payoutSheet(kind,title),"payout "+kind);
+  const label=el("span",title);
+  label.append(el("small",desc));
+  const badge=el("b");
+  const glyph=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  glyph.setAttribute("viewBox","0 0 24 24");
+  glyph.setAttribute("width","27");
+  const path=document.createElementNS(glyph.namespaceURI,"path");
+  path.setAttribute("d",kind==="stars"?"M12 2L15.1 8.5 22 9.5 17 14.5 18.2 21.5 12 18.1 5.8 21.5 7 14.5 2 9.5 8.9 8.5Z":kind==="card"?"M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5ZM2 10H22M6 15H10":"M7 3H17Q19 3 19 5V19Q19 21 17 21H7Q5 21 5 19V5Q5 3 7 3ZM10 18H14M8 11H16L13 8M16 11L13 14");
+  path.setAttribute("fill",kind==="stars"?"currentColor":"none");
+  path.setAttribute("stroke","currentColor");
+  path.setAttribute("stroke-width","1.7");
+  path.setAttribute("stroke-linejoin","round");
+  glyph.append(path);badge.append(glyph);
+  button.append(badge,label,el("span","›"));
+  $("#payouts").append(button);
+}
+$("#payouts").append(el("small",labelFor("Предварительный расчёт. Автоматические выплаты недоступны.","Estimates only. Automated payouts unavailable.")));

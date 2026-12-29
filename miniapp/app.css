@@ -643,3 +643,26 @@ main:has(#pin-panel:not([hidden])) { padding-bottom:12px; }
   #card-dialog .sheet-head { margin-bottom:10px; }
   .wallet-face { min-height:180px; gap:12px; padding-block:14px; }
 }
+
+.frost { display:none }
+.winter .frost { display:inline }
+.winter svg:has(.frost) { overflow:visible; filter:drop-shadow(0 0 7px #93e8ff55) }
+.winter .balance-card::after { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+ background:radial-gradient(circle at 84% 73%,#fff9 1px,transparent 2px),radial-gradient(circle at 72% 33%,#fff8 1px,transparent 2px),radial-gradient(circle at 92% 43%,#fff9 1.5px,transparent 2px); }
+@media(prefers-reduced-motion:no-preference){
+ .winter .balance-card::after { animation:glint 3s ease-in-out alternate infinite }
+}
+@keyframes glint { from{opacity:.2} to{opacity:1} }
+.payout { display:grid; grid-template-columns:46px 1fr auto; align-items:center; gap:12px; text-align:left;
+ border:1px solid #26394d; background:linear-gradient(115deg,#16283e,#101927); padding:15px 13px; border-radius:18px; font-weight:650 }
+.payout b,.flip-pair { display:grid; place-items:center; border-radius:15px; width:44px; height:44px; background:#163957; color:#8ddcff; font-size:24px }
+.payout.stars b { color:#ffd765;background:#41321f }
+.payout.card b { color:#bcaeff;background:#2c284d }
+.payout small,.sheet-list>small { display:block; font-size:13px; line-height:1.45; color:var(--muted); font-weight:400; margin-top:4px }
+.payout>span:last-child { color:#9fbad1;font-size:21px }
+.flip-pair { margin:auto; border:1px solid #245378 }
+.asset-choice { display:grid; align-items:center; gap:8px; grid-template-columns:1fr 32px minmax(100px,34%) }
+.asset-choice select { margin:0 }
+.asset-choice span>* { display:block;width:30px;height:30px }
+.estimate { background:#14263a; color:#ace4ff; padding:16px; border-radius:15px; overflow-wrap:anywhere }
+.draft:not([hidden]) { display:grid;place-items:center;text-align:center;text-decoration:none }

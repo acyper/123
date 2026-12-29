@@ -285,6 +285,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 except APIError:
                     raise RequestError(503, "Telegram")
                 return self.respond(200, {"id": result["id"]})
+            if self.command == "POST" and self.path in ("/api/swap", "/api/swap/preview"):
+                return self.respond(200, ledger.swap(actor, self.read_json(), self.path == "/api/swap"))
             if self.path not in {"/api/wallets", "/api/transfers", "/api/transfers/preview"} and not overview:
                 raise RequestError(404, "Страница не найдена.")
             account_id = actor

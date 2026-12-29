@@ -81,7 +81,7 @@ function setupPreferences() {
 function transactionDetail(op) {
   const box = el("div",undefined,"receipt");
   const incoming = op.direction === "in";
-  const title = op.reversal ? labelFor("Отмена операции","Reversal") :
+  const title = op.swap ? tr("Обмен") : op.reversal ? labelFor("Отмена операции","Reversal") :
     !op.source ? tr("Начисление") : !op.recipient ? tr("Списание") :
     incoming ? labelFor("Получено","Received") : labelFor("Отправлено","Sent");
   const value = balancesHidden ? "••••" : (incoming ? "+" : "−")+formatAmount(op.amount);
