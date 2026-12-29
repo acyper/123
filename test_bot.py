@@ -40,11 +40,17 @@ class BotTests(unittest.TestCase):
         self.assertEqual(method,"sendMessage")
         self.assertEqual(len(params["reply_markup"]["inline_keyboard"]),2)
 
+    def test_support_command(self):
+        api = Mock()
+        handle(api, {"message": {"chat": {"id": 1, "type": "private"}, "text": "/support"}}, {})
+        rows = api.call.call_args.args[1]["reply_markup"]["inline_keyboard"]
+        self.assertEqual(rows[0][0]["url"], "https://t.me/PiccoSupport")
+
     def test_unconfigured_keyboard(self):
         rows = keyboard({})["inline_keyboard"]
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0][0]["callback_data"], "app_pending")
-        self.assertEqual(rows[1][0]["callback_data"], "support_pending")
+        self.assertEqual(rows[1][0]["url"], "https://t.me/PiccoSupport")
 
     def test_configured_keyboard(self):
         cfg = {"mini_app_url": "https://example.com/app", "support_username": "PiccoSupport"}

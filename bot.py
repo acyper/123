@@ -110,9 +110,12 @@ class Telegram:
         return result["result"]
 
 
+SUPPORT_USERNAME = "PiccoSupport"
+
+
 def keyboard(cfg):
     app = cfg.get("mini_app_url", "")
-    support = cfg.get("support_username", "")
+    support = cfg.get("support_username") or SUPPORT_USERNAME
     open_button = {"text": "Открыть PiccoWallet"}
     support_button = {"text": "Поддержка"}
     if cfg.get("main_app"):
@@ -121,7 +124,7 @@ def keyboard(cfg):
         open_button["web_app"] = {"url": app}
     else:
         open_button["callback_data"] = "app_pending"
-    support_button.update({"url": f"https://t.me/{support}"} if support else {"callback_data": "support_pending"})
+    support_button["url"] = f"https://t.me/{support}"
     return {"inline_keyboard": [[open_button], [support_button]]}
 
 
@@ -157,7 +160,7 @@ def handle(api, update, cfg):
         notices = {
             "open_hint": "Нажми «Открыть» слева от поля сообщения в чате с PiccoWallet.",
             "app_pending": "Mini App ещё в разработке.",
-            "support_pending": "Аккаунт поддержки ещё не подключён.",
+            "support_pending": "Поддержка PiccoWallet — @" + (cfg.get("support_username") or SUPPORT_USERNAME),
         }
         api.call("answerCallbackQuery", {"callback_query_id": callback["id"],
                  "text": notices.get(callback.get("data"), "Неизвестная команда."), "show_alert": True})
@@ -177,11 +180,8 @@ def handle(api, update, cfg):
     if cmd in ("/start", "/wallet"):
         welcome(api, chat["id"], cfg)
     elif cmd == "/support":
-        support = cfg.get("support_username", "")
-        args = {"chat_id": chat["id"], "text": "Аккаунт поддержки ещё не подключён."}
-        if support:
-            args["text"] = "Связаться со службой поддержки PiccoWallet:"
-            args["reply_markup"] = {"inline_keyboard": [[{"text": "Поддержка", "url": f"https://t.me/{support}"}]]}
+        args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки PiccoWallet:",
+                "reply_markup": {"inline_keyboard": [keyboard(cfg)["inline_keyboard"][1]]}}
         api.call("sendMessage", args)
 
 
@@ -213,7 +213,7 @@ def run(cfg):
     check_at = time.monotonic() + 300
     print(f"@{me['username']} запущен. Открой Telegram и отправь /start.")
     print("Mini App:", "подключён" if cfg.get("mini_app_url") else "ожидает адрес")
-    print("Поддержка:", "подключена" if cfg.get("support_username") else "ожидает username")
+    print("Поддержка:", cfg.get("support_username") or SUPPORT_USERNAME)
     print("Не закрывай окно. Для остановки нажми Ctrl+C.")
     offset = None
     while True:

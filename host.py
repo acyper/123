@@ -23,7 +23,7 @@ def main():
     domain = os.environ.get("DOMAIN", "").strip()
     if domain.startswith("https://"):
         domain = domain[8:].rstrip("/")
-    support = os.environ.get("SUPPORT_USERNAME", "")
+    support = bot.SUPPORT_USERNAME
     cfg = dict(token=token, admin_id=owner, support_username=support)
     if domain:
         cfg["mini_app_url"] = "https://" + domain + "/"

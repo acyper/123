@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="4096" height="4096">
+<defs>
+      <linearGradient id="ice" x2="0" y2="1">
+        <stop stop-color="#a4eaff"/>
+        <stop offset=".46" stop-color="#26baff"/>
+        <stop offset="1" stop-color="#0067db"/>
+      </linearGradient>
+      <path id="diamond" fill="url(#ice)" fill-rule="evenodd"
+        d="M25 0H105L130 29V57L65 128 0 57V29Z
+           M43 15H84Q89 15 93 19L101 27Q104 30 104 35V41Q104 46 101 49L92 58Q89 62 83 62H61V94Q61 101 62 106Q43 95 43 79Z
+           M61 28V49H79Q82 49 84 47L89 42Q91 38 88 35L83 30Q81 28 79 28Z"/>
+
+<radialGradient id="bg" cy="44%" r="62%"><stop stop-color="#113968"/><stop offset=".62" stop-color="#08172c"/><stop offset="1" stop-color="#030812"/></radialGradient>
+<linearGradient id="metal" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset=".54" stop-color="#c5eeff"/><stop offset="1" stop-color="#62bbff"/></linearGradient>
+<filter id="halo" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<path fill="url(#bg)" d="M0 0H512V512H0Z"/>
+<g transform="translate(152 163) scale(1.6)">
+<use href="#diamond" filter="url(#halo)" opacity=".42"/><use href="#diamond"/>
+</g>
+<path d="M93 261V240a163 163 0 0 1 326 0v55q0 116-123 116" stroke="url(#metal)" stroke-width="19" fill="none" stroke-linecap="round"/>
+<g fill="url(#metal)">
+<rect x="69" y="229" width="57" height="113" rx="26"/>
+<rect x="386" y="229" width="57" height="113" rx="26"/>
+</g>
+<rect x="225" y="391" width="86" height="40" rx="20" fill="url(#ice)"/>
+</svg>
