@@ -16,11 +16,7 @@ CONFIG = ROOT / "config.local.json"
 START_ANIMATION = ROOT / "assets" / "picco-start.gif"
 BOT_USERNAMES = {"piccoappbot", "piccoapp"}
 APP_LINK = "https://t.me/PiccoApp?startapp"
-WELCOME = (
-    "Добро пожаловать в PiccoWallet!\n\n"
-    "PiccoWallet — кошелёк для учёта внутренних балансов. "
-    "Для входа нажми «Открыть» рядом с полем сообщения."
-)
+WELCOME = "PiccoWallet — переводы внутри кошелька без комиссии."
 
 
 
@@ -91,7 +87,7 @@ class Telegram:
             mime = mimetypes.guess_type(upload.name)[0] or "application/octet-stream"
             field = "photo" if photo is not None else "animation"
             chunks.append(
-                f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="welcome.png"\r\nContent-Type: {mime}\r\n\r\n'.encode()
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{upload.name}"\r\nContent-Type: {mime}\r\n\r\n'.encode()
                 + upload.read_bytes() + b"\r\n"
             )
             chunks.append(f"--{boundary}--\r\n".encode())
@@ -132,10 +128,28 @@ def keyboard(cfg):
 
 def welcome(api, chat_id, cfg):
     markup = keyboard(cfg)
-    if START_ANIMATION.is_file():
-        api.call("sendAnimation", {"chat_id": chat_id, "caption": WELCOME, "reply_markup": markup}, animation=START_ANIMATION)
-    else:
-        api.call("sendMessage", {"chat_id": chat_id, "text": WELCOME, "reply_markup": markup})
+    params = {"chat_id": chat_id, "caption": WELCOME, "reply_markup": markup}
+    cached = cfg.get("_start_file_id")
+    if cached:
+        try:
+            return api.call("sendAnimation", dict(params, animation=cached))
+        except APIError as error:
+            if error.code != 400:
+                raise
+            cfg.pop("_start_file_id", None)
+    try:
+        result = api.call("sendAnimation", params, animation=START_ANIMATION)
+        file_id = result.get("animation", {}).get("file_id")
+        if isinstance(file_id, str) and file_id:
+            cfg["_start_file_id"] = file_id
+        return result
+    except APIError as error:
+        if error.code not in (400, 413, 415):
+            raise
+        print(f"Welcome animation rejected ({error.code}); sending text.", flush=True)
+    except OSError:
+        print("Welcome animation unavailable; sending text.", flush=True)
+    return api.call("sendMessage", {"chat_id": chat_id, "text": WELCOME, "reply_markup": markup})
 
 
 def handle(api, update, cfg):
