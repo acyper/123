@@ -50,8 +50,7 @@ class BotTests(unittest.TestCase):
         cfg = {"mini_app_url": "https://example.com/app", "support_username": "PiccoSupport"}
         rows = keyboard(cfg)["inline_keyboard"]
         self.assertEqual(rows[0][0]["text"], "Открыть PiccoWallet")
-        self.assertEqual(rows[0][0]["callback_data"], "open_hint")
-        self.assertNotIn("example.com", str(rows))
+        self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
         rows = keyboard(dict(cfg, main_app=True))["inline_keyboard"]
         self.assertEqual(rows[0][0]["url"], "https://t.me/PiccoApp?startapp")
         self.assertEqual(rows[1][0]["url"], "https://t.me/PiccoSupport")
