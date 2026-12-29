@@ -1,4 +1,9 @@
 const english = {
+  "Неверный PIN-код.": "Incorrect PIN.",
+  "Слишком много попыток. Попробуй позже.": "Too many attempts. Try again later.",
+  "Открой приложение заново.": "Reopen the app.",
+  "Введи PIN-код.": "Enter your PIN.",
+  "Нужны четыре цифры.": "Enter four digits.",
   "Рубль": "Ruble",
   "Гривна": "Hryvnia",
   "Нет связи с сервером. Если ошибка повторится, открой кошелёк заново через бота.": "Cannot reach the server. Reopen the wallet from the bot if this continues.",

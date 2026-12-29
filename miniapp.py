@@ -1,5 +1,6 @@
 """Local PiccoWallet Mini App for registration and wallet selection."""
 import argparse
+import pin
 from contextlib import closing
 import hmac
 from http import HTTPStatus
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS wallets (
 );
 """
 STATIC = {
+    "/preferences.js": ("miniapp/preferences.js", "text/javascript; charset=utf-8"),
     "/language.js": ("miniapp/language.js", "text/javascript; charset=utf-8"),
     "/qrcode.js": ("miniapp/vendor/qrcode.js", "text/javascript; charset=utf-8"),
     "/jsQR.js": ("miniapp/vendor/jsQR.js", "text/javascript; charset=utf-8"),
@@ -146,6 +148,7 @@ class Wallets:
 
 def make_handler(wallets, token, demo=False, trial=False, support="", owner=None):
     ledger = Ledger(wallets)
+    pin.install(wallets)
     admin = Admin(wallets, None if demo else owner)
 
     class Handler(BaseHTTPRequestHandler):
@@ -207,9 +210,15 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if support:
                     mode["support_url"] = f"https://t.me/{support}"
                 return self.respond(200, mode)
+            actor = 1 if demo else None
+            if self.path.startswith("/api/") and not demo:
+                actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                if self.path == "/api/pin" and self.command == "GET":
+                    return self.respond(200, {"configured": pin.configured(wallets, actor)})
+                if self.path == "/api/pin" and self.command == "POST":
+                    return self.respond(200, pin.authorize(wallets, actor, self.read_json()))
+                pin.require(wallets, actor, self.headers.get("X-Wallet-Session"))
             if self.command == "GET" and self.path == "/api/prices":
-                if not demo:
-                    telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
                 import market
                 return self.respond(200, market.usd_prices())
             if self.command == "GET" and self.path.startswith("/api/chart/"):
@@ -217,15 +226,12 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 key = tuple(self.path.split("/")[3:])
                 if key not in market.locks:
                     raise RequestError(404, "Пара не поддерживается.")
-                if not demo:
-                    telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
                 points = market.chart(*key)
                 if not points:
                     raise RequestError(503, "Свежие данные Kraken временно недоступны.")
                 return self.respond(200, {"points": points})
             overview = re.fullmatch(r"/api/wallets/([A-Za-z0-9_]+)/overview", self.path)
             if self.path == "/api/access" or self.path.startswith("/api/admin/"):
-                actor = 1 if demo else telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
                 if self.path == "/api/access":
                     return self.respond(200, {"admin": admin.allowed(actor)})
                 admin.authorize(actor)
@@ -241,7 +247,6 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 raise RequestError(404, "Раздел не найден.")
             if self.path == "/api/share" and self.command == "POST" and not demo:
                 from bot import Telegram, APIError
-                actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
                 address = self.read_json().get("address")
                 wallet = next((w for w in wallets.list(actor) if w["address"] == address), None)
                 if not wallet:
@@ -262,9 +267,12 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 return self.respond(200, {"id": result["id"]})
             if self.path not in {"/api/wallets", "/api/transfers", "/api/transfers/preview"} and not overview:
                 raise RequestError(404, "Страница не найдена.")
-            account_id = 1 if demo else telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+            account_id = actor
             if self.command == "GET" and overview:
-                return self.respond(200, ledger.overview(account_id, overview[1]))
+                result = ledger.overview(account_id, overview[1])
+                for item in result["history"]:
+                    item.pop("id", None)
+                return self.respond(200, result)
             if self.command == "GET" and self.path == "/api/wallets":
                 return self.respond(200, wallets.list(account_id))
             if self.command != "POST" or overview:
@@ -279,6 +287,7 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                     account_id, body.get("source"), body.get("recipient"),
                     body.get("currency"), body.get("amount"), body.get("request_id"),
                 )
+                operation.pop("id", None)
                 return self.respond(200, operation)
             self.respond(HTTPStatus.CREATED, wallets.create(account_id, body.get("username")))
 

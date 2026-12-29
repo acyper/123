@@ -1,6 +1,6 @@
 FROM python:3.14-slim
 WORKDIR /app
-COPY admin.py bot.py ledger.py market.py miniapp.py notifications.py host.py ./
+COPY admin.py bot.py ledger.py market.py miniapp.py notifications.py pin.py host.py ./
 COPY miniapp/ miniapp/
 COPY assets/ assets/
 CMD ["python", "-u", "-B", "host.py"]

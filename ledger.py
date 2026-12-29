@@ -202,11 +202,18 @@ class Ledger:
             owned_wallet(db, account_id, address)
             balances = balance_units(db, address)
             rows = db.execute(
-                OPERATIONS + " WHERE ledger.source = ? OR ledger.recipient = ? ORDER BY ledger.id DESC LIMIT 50",
+                """SELECT l.*, s.username AS sender_name, r.username AS receiver_name,
+                          EXISTS(SELECT 1 FROM admin_log WHERE reverses=l.id) AS reversed,
+                          EXISTS(SELECT 1 FROM admin_log WHERE entry=l.id AND reverses IS NOT NULL) AS reversal
+                   FROM ledger l LEFT JOIN wallets s ON s.address=l.source
+                   LEFT JOIN wallets r ON r.address=l.recipient
+                   WHERE l.source=? OR l.recipient=? ORDER BY l.id DESC LIMIT 50""",
                 (address, address),
             )
             history = [
-                {**operation_data(row), "direction": "out" if row["source"] == address else "in"}
+                {**operation_data(row), "direction": "out" if row["source"] == address else "in",
+                 "source": row["source"], "recipient": row["recipient"],
+                 "reversed": bool(row["reversed"]), "reversal": bool(row["reversal"])}
                 for row in rows
             ]
         return {

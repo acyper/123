@@ -48,7 +48,7 @@ function announce(element, text, isError = false) {
 }
 
 async function request(path, body) {
-  const headers = {};
+  const headers = walletSession ? {"X-Wallet-Session":walletSession} : {};
   if (telegram?.initData) headers["X-Telegram-Init-Data"] = telegram.initData;
   const options = { headers };
   if (body !== undefined) {
@@ -73,6 +73,10 @@ async function request(path, body) {
     ? tr("Нет связи с сервером. Если ошибка повторится, открой кошелёк заново через бота.")
     : tr("Ответ не получен. Проверь результат операции перед повтором."));
   const payload = await response.json().catch(() => null);
+  if ([401,423].includes(response.status) && walletSession) {
+    walletSession = "";
+    location.reload();
+  }
   if (!response.ok || payload === null) {
     throw new Error(tr(payload?.error) || tr("Сервер не ответил. Попробуй ещё раз."));
   }
@@ -128,11 +132,14 @@ function quote(code) {
   return value && Date.now()/1000 - value.time < 3600 ? value : null;
 }
 
-function unitPrice(code) {
+function unitPrice(code, base = "USD") {
   const rate = quote(code);
   if (!rate) return pricesReady ? tr("Нет курса") : "…";
-  return "$" + Number(rate.price).toLocaleString(locale, {
-    minimumFractionDigits:2, maximumFractionDigits:Number(rate.price) < 10 ? 6 : 2
+  const divisor = base === "USD" ? 1 : Number(quote(base)?.price);
+  if (!divisor) return tr("Нет курса");
+  const price = Number(rate.price)/divisor;
+  return price.toLocaleString(locale, {style:"currency",currency:base,currencyDisplay:"narrowSymbol",
+    minimumFractionDigits:2, maximumFractionDigits:price < 10 ? 8 : 2
   });
 }
 
@@ -150,6 +157,7 @@ denomination.value = preference("currency","USD");
 if (!denomination.value) denomination.value = "USD";
 denomination.onchange = () => {
   remember("currency",denomination.value);
+  syncChoices();
   drawBalances();
   animateBalance();
 };
@@ -195,14 +203,14 @@ function tokenRow(currency, amount) {
   const icon = assetLogo(currency);
   icon.setAttribute("aria-hidden", "true");
   const labels = el("div", undefined, "asset-text");
-  labels.append(el("strong", currency, "asset-title"), el("span", unitPrice(currency), "asset-label"));
+  labels.append(el("strong", currency, "asset-title"), el("span", unitPrice(currency, denomination.value), "asset-label"));
   identity.append(icon, labels);
   const trend = el("span", balancesHidden ? "•••" : amount === undefined ? "…" :
-    dollars(usdValue(currency, amount)), "market-trend");
+    dollars(usdValue(currency, amount), denomination.value), "market-trend");
   const money = el("div", undefined, "asset-amount");
   money.append(el("strong", balancesHidden ? "•••" : formatAmount(amount)), el("span", currency, "asset-unit"));
   row.append(identity, trend, money);
-  if (!["RUB","UAH"].includes(currency)) {
+  if (chartsEnabled && !["RUB","UAH"].includes(currency)) {
     row.tabIndex = 0;
     row.setAttribute("role","button");
     row.setAttribute("aria-label", tr("График ") + currency);
@@ -258,7 +266,9 @@ function drawHistory() {
     const description = party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
     const date = new Date(operation.created_at).toLocaleString(locale);
     const row = el("li");
-    row.append(title, el("span", description + " · " + date));
+    const detail = action("",()=>transactionDetail(operation), "history-detail");
+    detail.append(title, el("span", description + " · " + date));
+    row.append(detail);
     return row;
   });
   $("#history").replaceChildren(...items);
@@ -354,6 +364,7 @@ function animateBalance() {
 }
 function toggleBalances() {
   balancesHidden = !balancesHidden;
+  $("#hide-switch").setAttribute("aria-checked",String(balancesHidden));
   remember("hidden",String(balancesHidden));
   balanceButton.setAttribute("aria-pressed", String(balancesHidden));
   const label = balancesHidden ? tr("Показать баланс") : tr("Скрыть баланс");
@@ -589,7 +600,7 @@ for (const button of document.querySelectorAll("[data-action]")) {
 }
 for (const button of navButtons) button.addEventListener("click", () => showScreen(button.dataset.screen));
 $("#settings").addEventListener("click", () => {
-  if (registration.hidden) accountSheet(tr("Настройки"));
+  if (registration.hidden) showScreen("services");
   else if (active) openWallet(active);
 });
 $("#wallet-picker").addEventListener("click", () => accountSheet(tr("Мои кошельки")));
@@ -732,11 +743,18 @@ async function start() {
     const mode = await request("/api/mode");
     const badge = $("#demo");
     badge.hidden = !mode.demo;
+    if (!mode.demo && !walletSession) {
+      const pinState = await request("/api/pin");
+      announce(notice,"");
+      enterPin(pinState.configured ? "unlock" : "setup");
+      return;
+    }
+    $("#change-pin").hidden = mode.demo;
     updatePrices();
     supportUrl = mode.support_url || "";
     wallets = await request("/api/wallets");
     const access = request("/api/access").then(({ admin }) => {
-      for (const button of [$("#admin"), $("#wallet-admin")]) {
+      for (const button of [$("#admin")]) {
         button.hidden = !admin;
         if (admin) button.onclick = () => adminPanel();
       }
@@ -758,6 +776,7 @@ function refreshWallet() {
 }
 setInterval(refreshWallet, 30000);
 document.addEventListener("visibilitychange", refreshWallet);
+setupPreferences();
 start().finally(finishLaunch);
 
 

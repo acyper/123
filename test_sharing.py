@@ -31,6 +31,8 @@ class SharingTests(unittest.TestCase):
                 thread.start()
                 conn = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
                 try:
+                    conn.request("POST", "/api/pin", json.dumps(dict(mode="setup",pin="0246")), headers)
+                    headers["X-Wallet-Session"] = json.load(conn.getresponse())["session"]
                     with patch("bot.Telegram.call", return_value={"id": "prepared"}) as call:
                         for wallet, status in [(other, 404), (own, 200)]:
                             body = dict(address=wallet["address"], username="Spoofed", user_id=456)

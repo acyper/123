@@ -58,7 +58,8 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(set(messages), {123, 456})
         for chat, text in [(123, "−0,1"), (456, "+0,1")]:
             message = messages[chat]
-            for expected in [text, "GRAM (TON)", "@Alice_1", "@Bob_22", "МСК", "№4"]:
+            self.assertNotIn("№", message["text"])
+            for expected in [text, "GRAM (TON)", "@Alice_1", "@Bob_22", "МСК"]:
                 self.assertIn(expected, message["text"])
             self.assertIn("web_app", message["reply_markup"]["inline_keyboard"][0][0])
         self.assertEqual(self.drain(), [])

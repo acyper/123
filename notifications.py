@@ -51,7 +51,7 @@ def receipt(row, app_url):
     outgoing = row["chat"] == row["sender"]
     own = outgoing and row["chat"] == row["receiver"]
     if row["reverses"]:
-        title = f"Отмена операции №{row['reverses']}"
+        title = "Отмена операции"
     elif own:
         title = "Перевод между своими кошельками"
     elif not row["sender"]:
@@ -69,8 +69,7 @@ def receipt(row, app_url):
             lines.append(f"{label}  <code>@{escape(name)}</code>")
     stamp = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
     local = stamp.astimezone(timezone(timedelta(hours=3)))
-    lines.extend(["", f"{local:%d.%m.%Y · %H:%M:%S} МСК",
-                  f"<i>PiccoWallet · №{row['entry']}</i>"])
+    lines.extend(["", f"{local:%d.%m.%Y · %H:%M:%S} МСК"])
     params = dict(chat_id=row["chat"], text="\n".join(lines), parse_mode="HTML")
     if app_url and bot.valid_app(app_url):
         params["reply_markup"] = {"inline_keyboard": [[
