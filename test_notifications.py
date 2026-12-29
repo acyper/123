@@ -79,6 +79,22 @@ class NotificationTests(unittest.TestCase):
         op = self.ledger.transfer(123, self.one, self.two, "GRAM", "1", uuid4().hex)
         message, = self.drain()
         self.assertIn("между своими", message["text"])
+
+    def test_swap_is_one_receipt(self):
+        with patch("market.usd_prices", return_value={
+            "GRAM": {"price": "2", "time": 9999999999},
+            "RUB": {"price": "0.01", "time": 9999999999},
+        }):
+            body = {"source": self.one, "currency": "GRAM", "target": "RUB",
+                    "amount": "1", "request_id": uuid4().hex}
+            quote = self.ledger.swap(123, body)
+            body["receive"] = quote["receive"]
+            self.ledger.swap(123, body, True)
+        messages = self.drain()
+        self.assertEqual(len(messages), 1)
+        self.assertIn("Обмен валют", messages[0]["text"])
+        self.assertIn("−1 GRAM", messages[0]["text"])
+        self.assertIn("+199 RUB", messages[0]["text"])
         self.adjust("reverse", "GRAM", entry=op["id"])
         self.adjust("debit", "GRAM")
         self.adjust("credit", "GRAM")

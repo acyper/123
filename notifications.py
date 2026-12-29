@@ -48,6 +48,14 @@ def qualifies(code, units):
 
 
 def receipt(row, app_url):
+    if row["swap_credit"] is not None:
+        paid = format_units(row["currency"], int(row["units"])).replace(".", ",")
+        received = format_units(row["swap_currency"], int(row["swap_units"])).replace(".", ",")
+        stamp = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+        local = stamp.astimezone(timezone(timedelta(hours=3)))
+        text = "<b>Обмен валют</b>\n<b>−{} {} → +{} {}</b>\n\n{} МСК".format(
+            paid, row["currency"], received, row["swap_currency"], f"{local:%d.%m.%Y · %H:%M:%S}")
+        return dict(chat_id=row["chat"], text=text, parse_mode="HTML")
     outgoing = row["chat"] == row["sender"]
     own = outgoing and row["chat"] == row["receiver"]
     if row["reverses"]:
@@ -82,17 +90,24 @@ def deliver_one(wallets, api, app_url=""):
     with closing(wallets.connect()) as db:
         row = db.execute("""
             SELECT q.*, l.currency, l.units, l.created_at, a.reverses,
+                   sw.credit AS swap_credit, cl.currency AS swap_currency, cl.units AS swap_units,
                    s.username AS sender_name, s.telegram_id AS sender,
                    r.username AS receiver_name, r.telegram_id AS receiver
             FROM notification_queue q JOIN ledger l ON l.id=q.entry
             LEFT JOIN wallets s ON s.address=l.source
             LEFT JOIN wallets r ON r.address=l.recipient
             LEFT JOIN admin_log a ON a.entry=q.entry
+            LEFT JOIN swaps sw ON sw.debit=q.entry
+            LEFT JOIN ledger cl ON cl.id=sw.credit
             WHERE q.due <= ? ORDER BY q.due, q.entry LIMIT 1
         """, (int(time.time()),)).fetchone()
         if not row:
             return False
         entry = row["entry"]
+        if row["swap_credit"] is None and db.execute("SELECT 1 FROM swaps WHERE credit=?", (entry,)).fetchone():
+            with db:
+                db.execute("DELETE FROM notification_queue WHERE entry=?", (entry,))
+            return True
         if not row["qualified"]:
             ok = qualifies(row["currency"], int(row["units"]))
             # Freeze one decision for both participants, including retries.
