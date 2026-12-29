@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.local.json"
-BANNER = ROOT / "assets" / "brand-banner-blue.png"
+START_ANIMATION = ROOT / "assets" / "picco-start.gif"
 BOT_USERNAMES = {"piccoappbot", "piccoapp"}
 APP_LINK = "https://t.me/PiccoApp?startapp"
 WELCOME = (
@@ -71,10 +71,11 @@ class Telegram:
     def __init__(self, token):
         self.token = token
 
-    def call(self, method, params=None, *, photo=None):
+    def call(self, method, params=None, *, photo=None, animation=None):
         params = params or {}
         headers = {}
-        if photo is None:
+        upload = photo if photo is not None else animation
+        if upload is None:
             data = json.dumps(params, ensure_ascii=False).encode("utf-8")
             headers["Content-Type"] = "application/json"
         else:
@@ -87,10 +88,11 @@ class Telegram:
                     f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n'.encode()
                     + value.encode("utf-8") + b"\r\n"
                 )
-            mime = mimetypes.guess_type(photo.name)[0] or "application/octet-stream"
+            mime = mimetypes.guess_type(upload.name)[0] or "application/octet-stream"
+            field = "photo" if photo is not None else "animation"
             chunks.append(
                 f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="welcome.png"\r\nContent-Type: {mime}\r\n\r\n'.encode()
-                + photo.read_bytes() + b"\r\n"
+                + upload.read_bytes() + b"\r\n"
             )
             chunks.append(f"--{boundary}--\r\n".encode())
             data = b"".join(chunks)
@@ -130,8 +132,8 @@ def keyboard(cfg):
 
 def welcome(api, chat_id, cfg):
     markup = keyboard(cfg)
-    if BANNER.is_file():
-        api.call("sendPhoto", {"chat_id": chat_id, "caption": WELCOME, "reply_markup": markup}, photo=BANNER)
+    if START_ANIMATION.is_file():
+        api.call("sendAnimation", {"chat_id": chat_id, "caption": WELCOME, "reply_markup": markup}, animation=START_ANIMATION)
     else:
         api.call("sendMessage", {"chat_id": chat_id, "text": WELCOME, "reply_markup": markup})
 
