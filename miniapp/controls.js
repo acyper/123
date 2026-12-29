@@ -90,8 +90,11 @@ function qrUpload() {
 }
 
 const adminLabels = {
-  credit: tr("Начислить"), debit: tr("Списать"), reverse: tr("Отменить операцию"),
-  block: tr("Заблокировать аккаунт"), unblock: tr("Разблокировать аккаунт"),
+  get credit() { return tr("Начислить"); },
+  get debit() { return tr("Списать"); },
+  get reverse() { return tr("Отменить операцию"); },
+  get block() { return tr("Заблокировать аккаунт"); },
+  get unblock() { return tr("Разблокировать аккаунт"); }
 };
 
 async function adminPanel() {
@@ -138,7 +141,10 @@ async function adminPanel() {
   }
 }
 
-const journalKinds = {transfer:tr("Перевод"), credit:tr("Начисление"), debit:tr("Списание"), reverse:tr("Компенсация")};
+const journalKinds = {
+  get transfer() { return tr("Перевод"); }, get credit() { return tr("Начисление"); },
+  get debit() { return tr("Списание"); }, get reverse() { return tr("Компенсация"); }
+};
 
 function journalRow(entry, open) {
   const row = action("", open, "journal-row");

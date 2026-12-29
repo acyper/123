@@ -20,6 +20,10 @@ from ledger import Ledger, LedgerError, PRECISION, check_active
 from admin import Admin
 
 USERNAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,11}")
+ICON_PART = r"[\U0001f300-\U0001faff\u2190-\u2bff©®™]\ufe0f?[\U0001f3fb-\U0001f3ff]?"
+WALLET_ICON = re.compile(
+    rf"(?:{ICON_PART})(?:\u200d{ICON_PART})*|[\U0001f1e6-\U0001f1ff]{{2}}|[0-9#*]\ufe0f?\u20e3"
+)
 RESERVED = {"admin", "administrator", "support", "picco", "piccowallet", "piccoappbot", "telegram", "system"}
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wallets (
@@ -29,8 +33,14 @@ CREATE TABLE IF NOT EXISTS wallets (
     address TEXT NOT NULL UNIQUE,
     PRIMARY KEY (telegram_id, slot)
 );
+CREATE TABLE IF NOT EXISTS wallet_labels (
+    address TEXT PRIMARY KEY REFERENCES wallets(address),
+    label TEXT NOT NULL,
+    emoji TEXT NOT NULL
+);
 """
 STATIC = {
+    "/tokens/RUB.svg": ("assets/tokens/rub.svg", "image/svg+xml"),
     "/preferences.js": ("miniapp/preferences.js", "text/javascript; charset=utf-8"),
     "/language.js": ("miniapp/language.js", "text/javascript; charset=utf-8"),
     "/qrcode.js": ("miniapp/vendor/qrcode.js", "text/javascript; charset=utf-8"),
@@ -113,11 +123,19 @@ class Wallets:
     def list(self, account_id):
         with closing(self.connect()) as db:
             return [dict(row) for row in db.execute(
-                "SELECT username, address FROM wallets WHERE telegram_id = ? ORDER BY slot",
+                """SELECT username, w.address, COALESCE(l.label,'') AS label, COALESCE(l.emoji,'') AS emoji
+                   FROM wallets w LEFT JOIN wallet_labels l ON w.address=l.address
+                   WHERE w.telegram_id = ? ORDER BY slot""",
                 (account_id,),
             )]
 
-    def create(self, account_id, username):
+    def create(self, account_id, username, label="", emoji=""):
+        if (not isinstance(label, str) or len(label) > 32 or
+                re.search(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]", label)):
+            raise RequestError(400, "Название должно занимать одну строку до 32 символов.")
+        label = label.strip()
+        if not isinstance(emoji, str) or len(emoji) > 16 or (emoji and not WALLET_ICON.fullmatch(emoji)):
+            raise RequestError(400, "Выбери один эмодзи.")
         if not isinstance(username, str) or not USERNAME.fullmatch(username):
             raise RequestError(400, "Введи 5–12 символов. Начни с латинской буквы. Можно добавить цифры и _.")
         if len(username) == 5:
@@ -143,7 +161,9 @@ class Wallets:
                     (account_id, slot, username, address),
                 )
                 if result.rowcount:
-                    return {"username": username, "address": address}
+                    if label or emoji:
+                        db.execute("INSERT INTO wallet_labels VALUES (?,?,?)", (address,label,emoji))
+                    return {"username": username, "address": address, "label": label, "emoji": emoji}
 
 
 def make_handler(wallets, token, demo=False, trial=False, support="", owner=None):
@@ -289,7 +309,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 )
                 operation.pop("id", None)
                 return self.respond(200, operation)
-            self.respond(HTTPStatus.CREATED, wallets.create(account_id, body.get("username")))
+            self.respond(HTTPStatus.CREATED, wallets.create(
+                account_id, body.get("username"), body.get("label",""), body.get("emoji","")))
 
         def read_json(self):
             try:

@@ -5,7 +5,7 @@ telegram?.expand();
 const $ = (selector) => document.querySelector(selector);
 const tokens = {
   GRAM: "Gram", USDT: "Tether",
-  RUB: tr("Рубль"), UAH: tr("Гривна"),
+  get RUB() { return tr("Рубль"); }, get UAH() { return tr("Гривна"); },
   BTC: "Bitcoin", ETH: "Ethereum",
   SOL: "Solana", XRP: "XRP",
   BNB: "BNB", USDC: "USD Coin",
@@ -14,7 +14,9 @@ const tokens = {
 };
 const notice = $("#status");
 const registration = $("#create");
-const registrationButton = registration.querySelector("button");
+const registrationButton = registration.querySelector('[type="submit"]');
+const createDialog = $("#new-wallet");
+const welcome = $("#welcome");
 const navButtons = [...document.querySelectorAll("[data-screen]")];
 const sheet = $("#sheet");
 const sheetContent = $("#sheet-content");
@@ -176,6 +178,7 @@ function dollars(value, currency = "USD") {
 }
 
 function assetLogo(currency) {
+  if (currency === "RUB") return Object.assign(el("img",undefined,"token-logo"),{alt:"",src:"/tokens/RUB.svg"});
   if (currency === "UAH") return el("span","₴","fiat-uah");
   return Object.assign(el("img",undefined,"token-logo"),{alt:"",src:"/tokens/"+currency+".png?v=2"});
 }
@@ -305,13 +308,15 @@ async function loadOverview(background = false) {
 
 function openWallet(wallet) {
   active = wallet;
+  welcome.hidden = true;
   remember("walletIndex",String(wallets.findIndex(w => w.address === wallet.address)));
   registration.hidden = true;
   $("#dashboard").hidden = false;
   $("#navigation").hidden = false;
   $("#settings").hidden = false;
-  $("#wallet-name").textContent = "@" + wallet.username;
-  $("#wallet-address").textContent = shortAddress(wallet.address);
+  $("#wallet-name").textContent = [wallet.emoji,wallet.label || "@"+wallet.username].filter(Boolean).join(" ");
+  $("#wallet-name").title = "@"+wallet.username;
+  $("#wallet-address").textContent = wallet.label ? "@"+wallet.username : shortAddress(wallet.address);
   showScreen("wallet");
   return loadOverview();
 }
@@ -330,20 +335,17 @@ function showSheet(title, content) {
 function accountSheet(title) {
   const list = el("div", undefined, "sheet-list");
   for (const wallet of wallets) {
-    const choice = action("@" + wallet.username, () => {
+    const choice = action([wallet.emoji,wallet.label || "@"+wallet.username].filter(Boolean).join(" "), () => {
       sheet.close();
       openWallet(wallet);
     }, "secondary wallet-choice");
-    choice.append(el("small", shortAddress(wallet.address)));
+    choice.append(el("small", (wallet.label ? "@"+wallet.username+" · " : "")+shortAddress(wallet.address)));
     if (wallet.address === active.address) choice.setAttribute("aria-current", "true");
     list.append(choice);
   }
   if (wallets.length < 3) list.append(action(tr("Добавить кошелёк"), () => {
     sheet.close();
-    $("#dashboard").hidden = true;
-    $("#navigation").hidden = true;
-    registration.hidden = false;
-    $("#username").focus();
+    openCreation();
   }, "primary"));
   if (title === tr("Настройки")) {
     if (!$("#admin").hidden) list.append(action(tr("Админ-панель"), () => adminPanel()));
@@ -631,20 +633,82 @@ $("#sort").addEventListener("click", (event) => {
   drawBalances();
 });
 
+const personalName = $("#wallet-label");
+const customEmoji = $("#custom-emoji");
+const createError = $("#create-error");
+const emojiButtons = "💎 💰 🚀 🔥 ⭐ ⚡ 🪙 💳 🛍️ 🎯 🎮 🎁 🏠 🚗 ✈️ 🌴 🌙 ❤️".split(" ").map(symbol=>{
+  const button = action(symbol,()=>selectEmoji(symbol),"emoji-option");
+  $("#emoji-grid").append(button);
+  return button;
+});
+function selectEmoji(value) {
+  customEmoji.value = value;
+  for (const button of emojiButtons) button.setAttribute("aria-pressed",String(button.textContent === value));
+  $("#no-emoji").setAttribute("aria-pressed",String(!value));
+  announce(createError,"");
+}
+customEmoji.onfocus = ()=>customEmoji.select();
+customEmoji.oninput = event=>{
+  if (event.isComposing) return;
+  const value = customEmoji.value.trim();
+  const symbols = typeof Intl.Segmenter === "function" ?
+    Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(value),x=>x.segment) : [value];
+  selectEmoji(symbols.at(-1) || "");
+};
+$("#no-emoji").onclick = ()=>selectEmoji("");
+personalName.oninput = ()=>{
+  personalName.value = [...personalName.value].slice(0,32).join("");
+  $("#label-count").textContent = [...personalName.value].length+" / 32";
+};
+$("#username").oninput = event=>{
+  if (event.target.value.startsWith("@")) event.target.value = event.target.value.slice(1);
+};
+function openCreation() {
+  registration.reset();
+  personalName.placeholder = tr("Кошелёк")+" "+(wallets.length+1);
+  personalName.oninput();
+  selectEmoji("");
+  registration.hidden = false;
+  createDialog.showModal();
+  registration.scrollTop = 0;
+}
+$("#close-create").onclick = ()=>createDialog.close();
+createDialog.oncancel = event=>{ if (registrationButton.disabled) event.preventDefault(); };
+createDialog.onclose = ()=>{ registration.hidden = true; };
+$("#welcome-create").onclick = openCreation;
+function showWelcome() {
+  welcome.hidden = false;
+  $("#welcome-language span").textContent = isEnglish ? "Русский" : "English";
+}
+$("#welcome-language").onclick = ()=>{
+  isEnglish = !isEnglish;
+  locale = isEnglish ? "en-US" : "ru-RU";
+  languageMenu.value = isEnglish ? "en" : "ru";
+  remember("language",languageMenu.value);
+  translateMarkup();
+  $("#preferences").replaceChildren();
+  setupPreferences();
+  showWelcome();
+};
+
 registration.addEventListener("submit", async (event) => {
   event.preventDefault();
-  registrationButton.disabled = true;
+  if (registrationButton.disabled) return;
+  registrationButton.disabled = $("#close-create").disabled = true;
   registration.setAttribute("aria-busy", "true");
-  announce(notice, "");
+  announce(createError, "");
   try {
-    const wallet = await request("/api/wallets", { username: $("#username").value });
+    const wallet = await request("/api/wallets", { username: $("#username").value,
+      label:personalName.value.trim() || personalName.placeholder, emoji:customEmoji.value.trim() });
     wallets.push(wallet);
+    createDialog.close();
     registration.reset();
     openWallet(wallet);
   } catch (error) {
-    announce(notice, error.message, true);
+    announce(createError, error.message, true);
+    createError.scrollIntoView({block:"nearest"});
   } finally {
-    registrationButton.disabled = false;
+    registrationButton.disabled = $("#close-create").disabled = false;
     registration.removeAttribute("aria-busy");
   }
 });
@@ -761,7 +825,7 @@ async function start() {
     }).catch(() => { $("#admin").hidden = true; });
     if (preference("hidden","false") === "true" && !balancesHidden) toggleBalances();
     if (wallets.length) await openWallet(wallets[Number(preference("walletIndex","0"))] || wallets[0]);
-    else registration.hidden = false;
+    else showWelcome();
     await access;
     announce(notice, "");
   } catch (error) {

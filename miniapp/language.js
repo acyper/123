@@ -1,4 +1,17 @@
 const english = {
+  "Создать новый кошелёк": "Create a new wallet",
+  "Профиль привязан к Telegram. Внешние пополнения пока недоступны.": "Linked to your Telegram account. External deposits are not available yet.",
+  "Новый кошелёк": "New wallet",
+  "Название": "Name",
+  "Свой эмодзи": "Custom emoji",
+  "Видно только тебе": "Only visible to you",
+  "Эмодзи": "Emoji",
+  "Без эмодзи": "No emoji",
+  "Для своего эмодзи нажми на значок слева от названия.": "Tap the icon next to the name to enter your own emoji.",
+  "Публичное имя для переводов": "Public username for transfers",
+  "6–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.": "6–12 characters. Start with a Latin letter. Digits and _ are allowed. Names are permanent.",
+  "Название должно занимать одну строку до 32 символов.": "Use a single line of up to 32 characters.",
+  "Выбери один эмодзи.": "Choose one emoji.",
   "Неверный PIN-код.": "Incorrect PIN.",
   "Слишком много попыток. Попробуй позже.": "Too many attempts. Try again later.",
   "Открой приложение заново.": "Reopen the app.",
@@ -215,8 +228,8 @@ function preference(key, fallback) {
 function remember(key, value) {
   try { localStorage.setItem("picco."+key,value); } catch {}
 }
-const isEnglish = preference("language","ru") === "en";
-const locale = isEnglish ? "en-US" : "ru-RU";
+let isEnglish = preference("language","ru") === "en";
+let locale = isEnglish ? "en-US" : "ru-RU";
 function tr(value) {
   if (!isEnglish || typeof value !== "string") return value;
   const key = value.trim();
@@ -224,20 +237,27 @@ function tr(value) {
   const m = key.match(/^Введи сумму с точностью до (\d+) знаков после точки\.$/);
   return m ? "Use up to "+m[1]+" decimal places." : value;
 }
-function translateMarkup(root) {
+const localizedNodes = [];
+function collectMarkup(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) walker.currentNode.data = tr(walker.currentNode.data);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, source = node.data;
+    if (Object.hasOwn(english,source.trim())) localizedNodes.push(()=>node.data=tr(source));
+  }
   for (const element of root.querySelectorAll("*")) {
     for (const name of ["aria-label","title","placeholder"]) {
-      if (element.hasAttribute(name)) element.setAttribute(name,tr(element.getAttribute(name)));
+      const source = element.getAttribute(name);
+      if (source && Object.hasOwn(english,source)) localizedNodes.push(()=>element.setAttribute(name,tr(source)));
     }
-    if (element.content instanceof DocumentFragment) translateMarkup(element.content);
+    if (element.content instanceof DocumentFragment) collectMarkup(element.content);
   }
 }
-if (isEnglish) {
-  document.documentElement.lang = "en";
-  translateMarkup(document.body);
+function translateMarkup() {
+  document.documentElement.lang = isEnglish ? "en" : "ru";
+  for (const apply of localizedNodes) apply();
 }
+collectMarkup(document.body);
+translateMarkup();
 const languageMenu = document.querySelector("#language");
 languageMenu.value = isEnglish ? "en" : "ru";
 languageMenu.onchange = () => {
