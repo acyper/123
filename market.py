@@ -48,7 +48,7 @@ def refresh_prices(now):
                     price = Decimal(raw["c"][0])
                 else:
                     code = "GRAM" if symbol == "TON" else symbol
-                    if symbol == "GRAM" or code not in (*pairs, "RUB", "UAH"):
+                    if symbol == "GRAM" or code not in (*pairs, "RUB", "UAH", "EUR", "GBP", "CNY"):
                         continue
                     if quote_cache.get(code, {}).get("time") == now:
                         continue

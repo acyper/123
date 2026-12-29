@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS wallets (
 );
 """
 STATIC = {
+    "/language.js": ("miniapp/language.js", "text/javascript; charset=utf-8"),
     "/qrcode.js": ("miniapp/vendor/qrcode.js", "text/javascript; charset=utf-8"),
     "/jsQR.js": ("miniapp/vendor/jsQR.js", "text/javascript; charset=utf-8"),
     "/controls.js": ("miniapp/controls.js", "text/javascript; charset=utf-8"),
@@ -238,6 +239,27 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if self.command == "POST" and self.path == "/api/admin/actions":
                     return self.respond(200, admin.apply(actor, self.read_json()))
                 raise RequestError(404, "Раздел не найден.")
+            if self.path == "/api/share" and self.command == "POST" and not demo:
+                from bot import Telegram, APIError
+                actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                address = self.read_json().get("address")
+                wallet = next((w for w in wallets.list(actor) if w["address"] == address), None)
+                if not wallet:
+                    raise RequestError(404, "Кошелёк не найден.")
+                from html import escape
+                message = (f"PiccoWallet\n<code>@{escape(wallet['username'])}</code>\n"
+                           f"<code>{escape(address)}</code>")
+                try:
+                    result = Telegram(token).call("savePreparedInlineMessage", {
+                        "user_id": actor, "allow_user_chats": True, "allow_group_chats": True,
+                        "allow_channel_chats": True, "allow_bot_chats": True,
+                        "result": {"type": "article", "id": secrets.token_hex(12),
+                                   "title": "PiccoWallet", "input_message_content": {
+                                       "message_text": message, "parse_mode": "HTML"}}
+                    })
+                except APIError:
+                    raise RequestError(503, "Telegram")
+                return self.respond(200, {"id": result["id"]})
             if self.path not in {"/api/wallets", "/api/transfers", "/api/transfers/preview"} and not overview:
                 raise RequestError(404, "Страница не найдена.")
             account_id = 1 if demo else telegram_id(self.headers.get("X-Telegram-Init-Data"), token)

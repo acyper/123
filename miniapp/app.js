@@ -5,7 +5,7 @@ telegram?.expand();
 const $ = (selector) => document.querySelector(selector);
 const tokens = {
   GRAM: "Gram", USDT: "Tether",
-  RUB: "Рубль", UAH: "Гривна",
+  RUB: tr("Рубль"), UAH: tr("Гривна"),
   BTC: "Bitcoin", ETH: "Ethereum",
   SOL: "Solana", XRP: "XRP",
   BNB: "BNB", USDC: "USD Coin",
@@ -70,11 +70,11 @@ async function request(path, body) {
     } finally { clearTimeout(timeout); }
   }
   if (!response) throw new Error(body === undefined
-    ? "Нет связи с сервером. Если ошибка повторится, открой кошелёк заново через бота."
-    : "Ответ не получен. Проверь результат операции перед повтором.");
+    ? tr("Нет связи с сервером. Если ошибка повторится, открой кошелёк заново через бота.")
+    : tr("Ответ не получен. Проверь результат операции перед повтором."));
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload === null) {
-    throw new Error(payload?.error || "Сервер не ответил. Попробуй ещё раз.");
+    throw new Error(tr(payload?.error) || tr("Сервер не ответил. Попробуй ещё раз."));
   }
   return payload;
 }
@@ -83,7 +83,7 @@ function formatAmount(amount) {
   if (amount === undefined) return "—";
   const [whole, fraction] = amount.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
-  return fraction ? grouped + "," + fraction : grouped;
+  return fraction ? grouped + (isEnglish ? "." : ",") + fraction : grouped;
 }
 
 function comparableAmount(amount = "0") {
@@ -130,8 +130,8 @@ function quote(code) {
 
 function unitPrice(code) {
   const rate = quote(code);
-  if (!rate) return pricesReady ? "Нет курса" : "…";
-  return "$" + Number(rate.price).toLocaleString("ru-RU", {
+  if (!rate) return pricesReady ? tr("Нет курса") : "…";
+  return "$" + Number(rate.price).toLocaleString(locale, {
     minimumFractionDigits:2, maximumFractionDigits:Number(rate.price) < 10 ? 6 : 2
   });
 }
@@ -145,35 +145,54 @@ function usdValue(code, amount) {
   return rate ? units * comparableAmount(rate.price) : null;
 }
 
-function dollars(value) {
-  if (value === null) return pricesReady ? "Нет курса" : "…";
-  const cents = (value + 5n * 10n**33n) / 10n**34n;
-  if (value && !cents) return "< $0,01";
-  return "$" + formatAmount(String(cents / 100n)) + "," + String(cents % 100n).padStart(2,"0");
+const denomination = $("#denomination");
+denomination.value = preference("currency","USD");
+if (!denomination.value) denomination.value = "USD";
+denomination.onchange = () => {
+  remember("currency",denomination.value);
+  drawBalances();
+  animateBalance();
+};
+
+function dollars(value, currency = "USD") {
+  if (value === null) return pricesReady ? tr("Нет курса") : "…";
+  const rate = currency === "USD" ? 10n**18n : comparableAmount(quote(currency)?.price);
+  if (value && !rate) return pricesReady ? tr("Нет курса") : "…";
+  const divisor = (rate || 1n) * 10n**16n;
+  const cents = (value + divisor/2n) / divisor;
+  const tiny = value && !cents;
+  const amount = formatAmount(String(cents / 100n)) + (isEnglish ? "." : ",") +
+    String(tiny ? 1n : cents % 100n).padStart(2,"0");
+  const symbol = {USD:"$",EUR:"€",RUB:"₽",UAH:"₴",GBP:"£",CNY:"¥"}[currency];
+  return (tiny ? "< " : "") + (["RUB","UAH"].includes(currency) ? amount+" "+symbol : symbol+amount);
+}
+
+function assetLogo(currency) {
+  if (currency === "UAH") return el("span","₴","fiat-uah");
+  return Object.assign(el("img",undefined,"token-logo"),{alt:"",src:"/tokens/"+currency+".png?v=2"});
 }
 
 function showRates() {
   const list = el("div", undefined, "sheet-list");
   for (const code of Object.keys(tokens)) {
     const rate = quote(code);
-    const label = code + " · " + unitPrice(code);
-    const item = ["RUB","UAH"].includes(code) ? el("div",label,"secondary wallet-choice") :
-      action(label,()=>marketSheet(code,data?.balances[code],Object.assign(el("img"),{src:"/tokens/"+code+".png"})),"secondary wallet-choice");
-    if (rate) item.append(el("small",rate.source+" · "+new Date(rate.time*1000).toLocaleTimeString("ru-RU")));
+    const item = ["RUB","UAH"].includes(code) ? el("div",undefined,"rate-row") :
+      action("",()=>marketSheet(code,data?.balances[code],assetLogo(code)),"rate-row");
+    const label = el("span",code);
+    label.append(el("small",tokens[code]));
+    const value = el("span",unitPrice(code));
+    if (rate) value.append(el("small",rate.source+" · "+new Date(rate.time*1000).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})));
+    item.append(assetLogo(code),label,value);
     list.append(item);
   }
-  showSheet("Курсы в USD",[list]);
+  showSheet(tr("Курсы в USD"),[list]);
 }
 
 function tokenRow(currency, amount) {
   const name = tokens[currency] || currency;
   const row = el("li", undefined, "token-row");
   const identity = el("div", undefined, "asset-id");
-  const icon = currency === "UAH" ? el("span", "₴", "fiat-uah") : el("img", undefined, "token-logo");
-  if (currency !== "UAH") {
-    icon.alt = "";
-    icon.src = "/tokens/" + currency + ".png";
-  }
+  const icon = assetLogo(currency);
   icon.setAttribute("aria-hidden", "true");
   const labels = el("div", undefined, "asset-text");
   labels.append(el("strong", currency, "asset-title"), el("span", unitPrice(currency), "asset-label"));
@@ -186,7 +205,7 @@ function tokenRow(currency, amount) {
   if (!["RUB","UAH"].includes(currency)) {
     row.tabIndex = 0;
     row.setAttribute("role","button");
-    row.setAttribute("aria-label", "График " + currency);
+    row.setAttribute("aria-label", tr("График ") + currency);
     row.onclick = () => marketSheet(currency, amount, icon.cloneNode());
     row.onkeydown = e => {
       if (["Enter"," "].includes(e.key)) { e.preventDefault(); row.click(); }
@@ -218,12 +237,14 @@ function drawBalances() {
   }
   const number = $("#total");
   const display = !data || (missing.length && !pricesReady) ? "…" :
-    missing.length && !total ? "Нет курса" : (missing.length ? "≥ " : "") + dollars(total);
+    missing.length && !total ? tr("Нет курса") : (missing.length ? "≥ " : "") + dollars(total, denomination.value);
+  if (denomination.value !== "USD" && total && quote(denomination.value))
+    stale ||= Date.now()/1000 - quote(denomination.value).time > 120;
   number.textContent = balancesHidden ? "••••" : display;
   number.classList.toggle("compact", number.textContent.length > 10);
-  const note = balancesHidden ? "Суммы скрыты" : missing.length && pricesReady ?
-    "Без курса · "+missing.join(", ") : stale ? "Последние доступные цены" : "Оценка в USD";
-  $("#balance-note").textContent = "Внутренний баланс · " + note;
+  const note = balancesHidden ? tr("Суммы скрыты") : missing.length && pricesReady ?
+    tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : tr("Оценка в USD");
+  $("#balance-note").textContent = tr("Внутренний баланс · ") + note.replace("USD",denomination.value);
   updateCard();
 }
 
@@ -234,8 +255,8 @@ function drawHistory() {
       (outgoing ? "−" : "+") + formatAmount(operation.amount) + " " + operation.currency);
     title.dataset.direction = operation.direction;
     const party = outgoing ? operation.to : operation.from;
-    const description = party ? (outgoing ? "Кому @" : "От @") + party : outgoing ? "Списание" : "Начисление";
-    const date = new Date(operation.created_at).toLocaleString("ru-RU");
+    const description = party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
+    const date = new Date(operation.created_at).toLocaleString(locale);
     const row = el("li");
     row.append(title, el("span", description + " · " + date));
     return row;
@@ -246,7 +267,7 @@ function drawHistory() {
 
 function recovery(target, message, retry) {
   announce(target, message, true);
-  target.append(action("Обновить", retry, "reconnect"));
+  target.append(action(tr("Обновить"), retry, "reconnect"));
 }
 
 async function loadOverview(background = false) {
@@ -256,7 +277,7 @@ async function loadOverview(background = false) {
     data = undefined;
     drawBalances();
     drawHistory();
-    for (const selector of ["#overview-status", "#history-status"]) announce($(selector), "Загружаем данные…");
+    for (const selector of ["#overview-status", "#history-status"]) announce($(selector), tr("Загружаем данные…"));
   }
   try {
     const next = await request("/api/wallets/" + encodeURIComponent(active.address) + "/overview");
@@ -267,13 +288,14 @@ async function loadOverview(background = false) {
     for (const selector of ["#overview-status", "#history-status"]) announce($(selector), "");
   } catch (error) {
     if (version !== overviewVersion) return;
-    const message = keepVisible ? "Не удалось обновить остатки. Показаны предыдущие данные." : error.message;
+    const message = keepVisible ? tr("Не удалось обновить остатки. Показаны предыдущие данные.") : error.message;
     for (const selector of ["#overview-status", "#history-status"]) recovery($(selector), message, loadOverview);
   }
 }
 
 function openWallet(wallet) {
   active = wallet;
+  remember("walletIndex",String(wallets.findIndex(w => w.address === wallet.address)));
   registration.hidden = true;
   $("#dashboard").hidden = false;
   $("#navigation").hidden = false;
@@ -306,16 +328,16 @@ function accountSheet(title) {
     if (wallet.address === active.address) choice.setAttribute("aria-current", "true");
     list.append(choice);
   }
-  if (wallets.length < 3) list.append(action("Добавить кошелёк", () => {
+  if (wallets.length < 3) list.append(action(tr("Добавить кошелёк"), () => {
     sheet.close();
     $("#dashboard").hidden = true;
     $("#navigation").hidden = true;
     registration.hidden = false;
     $("#username").focus();
   }, "primary"));
-  if (title === "Настройки") {
-    if (!$("#admin").hidden) list.append(action("Админ-панель", () => adminPanel()));
-    list.append(action(balancesHidden ? "Показать суммы" : "Скрыть суммы", () => {
+  if (title === tr("Настройки")) {
+    if (!$("#admin").hidden) list.append(action(tr("Админ-панель"), () => adminPanel()));
+    list.append(action(balancesHidden ? tr("Показать суммы") : tr("Скрыть суммы"), () => {
       toggleBalances();
       accountSheet(title);
     }));
@@ -323,25 +345,34 @@ function accountSheet(title) {
   showSheet(title, [list]);
 }
 
+function animateBalance() {
+  if (reducedMotion.matches) return;
+  for (const node of document.querySelectorAll("#total,.asset-amount,.market-trend")) {
+    node.animate([{filter:"blur(6px)",opacity:.15,transform:"translateY(3px)"},
+      {filter:"blur(0)",opacity:1,transform:"none"}],{duration:270,easing:"ease-out"});
+  }
+}
 function toggleBalances() {
   balancesHidden = !balancesHidden;
+  remember("hidden",String(balancesHidden));
   balanceButton.setAttribute("aria-pressed", String(balancesHidden));
-  const label = balancesHidden ? "Показать баланс" : "Скрыть баланс";
+  const label = balancesHidden ? tr("Показать баланс") : tr("Скрыть баланс");
   balanceButton.setAttribute("aria-label", label);
   balanceButton.title = label;
   drawBalances();
+  animateBalance();
   drawHistory();
 }
 
 function receive() {
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
-  const messages = el("p", "Адрес действует внутри PiccoWallet.", "muted small");
+  const messages = el("p", tr("Адрес действует внутри PiccoWallet."), "muted small");
   const buttons = el("div", undefined, "sheet-actions");
-  buttons.append(action("Скопировать адрес", async () => {
+  buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
       await navigator.clipboard.writeText(address.textContent);
-      messages.textContent = "Адрес скопирован.";
+      messages.textContent = tr("Адрес скопирован.");
     } catch {
       const selection = window.getSelection();
       if (selection) {
@@ -350,12 +381,31 @@ function receive() {
         selection.removeAllRanges();
         selection.addRange(range);
       }
-      messages.textContent = "Скопируй выделенный адрес.";
+      messages.textContent = tr("Скопируй выделенный адрес.");
     }
   }, "primary"));
-  const placeholder = el("p","Загружаем QR…","muted");
+  const placeholder = el("p",tr("Загружаем QR…"),"muted");
   const target = active.address;
-  showSheet("Получить", [name, placeholder, address, messages, buttons]);
+  const user = active.username;
+  const share = action(isEnglish ? "Share" : "Поделиться", async () => {
+    share.disabled = true;
+    try {
+      if (telegram?.shareMessage && telegram.isVersionAtLeast?.("8.0")) {
+        const prepared = await request("/api/share",{address:target});
+        if (share.isConnected && sheet.open) telegram.shareMessage(prepared.id);
+      } else {
+        const text = encodeURIComponent("@"+user+"\n"+target);
+        const link = "https://t.me/share/url?url=https%3A%2F%2Ft.me%2FPiccoApp&text="+text;
+        if (telegram?.openTelegramLink) telegram.openTelegramLink(link);
+        else window.open(link,"_blank","noopener");
+      }
+    } catch {
+      messages.textContent = isEnglish ? "Unable to share. Try again." : "Не удалось поделиться. Попробуй ещё раз.";
+    } finally { share.disabled = false; }
+  });
+  buttons.classList.add("receive-actions");
+  buttons.append(share);
+  showSheet(tr("Получить"), [name, placeholder, address, messages, buttons]);
   qrLibrary("qrcode").then(()=>{
     if (placeholder.isConnected) placeholder.replaceWith(walletQR(target));
   }).catch(error=>recovery(placeholder,error.message,receive));
@@ -390,7 +440,7 @@ function transferForm(recipient = "", draft) {
       button.disabled = false;
     }
   });
-  showSheet("Отправить", [form]);
+  showSheet(tr("Отправить"), [form]);
 }
 
 function showConfirmation(draft, preview) {
@@ -398,8 +448,8 @@ function showConfirmation(draft, preview) {
   const status = el("p", "", "notice");
   status.setAttribute("role", "status");
   const actions = el("div", undefined, "sheet-actions");
-  const edit = action("Изменить", () => transferForm(draft.recipient, draft));
-  const confirm = action("Подтвердить перевод", async () => {
+  const edit = action(tr("Изменить"), () => transferForm(draft.recipient, draft));
+  const confirm = action(tr("Подтвердить перевод"), async () => {
     edit.disabled = true;
     confirm.disabled = true;
     announce(status, "");
@@ -408,7 +458,7 @@ function showConfirmation(draft, preview) {
         ...draft, recipient: preview.address, request_id: requestId,
       });
       sheet.close();
-      announce(notice, "Перевод выполнен.");
+      announce(notice, tr("Перевод выполнен."));
       loadOverview();
     } catch (error) {
       announce(status, error.message, true);
@@ -418,19 +468,19 @@ function showConfirmation(draft, preview) {
     }
   }, "primary");
   actions.append(confirm, edit);
-  showSheet("Подтверждение перевода", [
-    el("p", "Получатель @" + preview.username),
+  showSheet(tr("Подтверждение перевода"), [
+    el("p", tr("Получатель @") + preview.username),
     el("p", formatAmount(preview.amount) + " " + preview.currency),
-    el("p", "Комиссия 0", "muted small"),
+    el("p", tr("Комиссия 0"), "muted small"),
     status, actions,
   ]);
 }
 
 function scan() {
   function fallback() {
-    showSheet("Скан QR", [
-      el("p", "Выбери изображение с QR-кодом PiccoWallet или введи адрес вручную.", "muted"),
-      qrUpload(), action("Ввести адрес", () => transferForm()),
+    showSheet(tr("Скан QR"), [
+      el("p", tr("Выбери изображение с QR-кодом PiccoWallet или введи адрес вручную."), "muted"),
+      qrUpload(), action(tr("Ввести адрес"), () => transferForm()),
     ]);
   }
   if (!telegram?.initData || !telegram.isVersionAtLeast?.("6.4") || !telegram.showScanQrPopup) {
@@ -438,13 +488,13 @@ function scan() {
     return;
   }
   try {
-    telegram.showScanQrPopup({ text: "Наведи камеру на QR с внутренним адресом PiccoWallet." }, (value) => {
+    telegram.showScanQrPopup({ text: tr("Наведи камеру на QR с внутренним адресом PiccoWallet.") }, (value) => {
       const address = value.trim();
       if (!/^(?:PiC[1-9A-HJ-NP-Za-km-z]{41}|PCW_[0-9A-F]{32})$/.test(address)) {
         telegram.closeScanQrPopup?.();
-        showSheet("Скан QR", [
-          el("p", "В QR не найден внутренний адрес PiccoWallet.", "muted"),
-          qrUpload(), action("Повторить", scan),
+        showSheet(tr("Скан QR"), [
+          el("p", tr("В QR не найден внутренний адрес PiccoWallet."), "muted"),
+          qrUpload(), action(tr("Повторить"), scan),
         ]);
         return true;
       }
@@ -459,15 +509,15 @@ function scan() {
 
 function support() {
   if (!supportUrl) {
-    showSheet("Поддержка", [el("p", "Аккаунт поддержки пока не подключён.", "muted")]);
+    showSheet(tr("Поддержка"), [el("p", tr("Аккаунт поддержки пока не подключён."), "muted")]);
   } else if (telegram?.initData && telegram.openTelegramLink) {
     telegram.openTelegramLink(supportUrl);
   } else {
-    const link = el("a", "Открыть чат в Telegram");
+    const link = el("a", tr("Открыть чат в Telegram"));
     link.href = supportUrl;
     link.rel = "noopener noreferrer";
     link.target = "_blank";
-    showSheet("Поддержка", [link]);
+    showSheet(tr("Поддержка"), [link]);
   }
 }
 
@@ -499,8 +549,8 @@ function fees() {
     values.hidden = amount === null || badRate;
     if (values.hidden) {
       error.textContent = amount === null
-        ? "Введи сумму от 0, до 6 знаков после запятой."
-        : "Введи ставку от 0 до 100%, до 6 знаков после запятой.";
+        ? tr("Введи сумму от 0, до 6 знаков после запятой.")
+        : tr("Введи ставку от 0 до 100%, до 6 знаков после запятой.");
       return;
     }
     error.textContent = "";
@@ -512,7 +562,7 @@ function fees() {
 
   calculator.addEventListener("input", calculate);
   calculate();
-  showSheet("Комиссии", [calculator]);
+  showSheet(tr("Комиссии"), [calculator]);
 }
 
 const actions = {
@@ -523,10 +573,10 @@ const actions = {
       scan();
       return;
     }
-    showSheet("Скан QR", [
-      action("Открыть камеру", () => { sheet.close(); scan(); }),
+    showSheet(tr("Скан QR"), [
+      action(tr("Открыть камеру"), () => { sheet.close(); scan(); }),
       qrUpload(),
-      action("Ввести адрес", () => transferForm()),
+      action(tr("Ввести адрес"), () => transferForm()),
     ]);
   },
   support,
@@ -539,10 +589,10 @@ for (const button of document.querySelectorAll("[data-action]")) {
 }
 for (const button of navButtons) button.addEventListener("click", () => showScreen(button.dataset.screen));
 $("#settings").addEventListener("click", () => {
-  if (registration.hidden) accountSheet("Настройки");
+  if (registration.hidden) accountSheet(tr("Настройки"));
   else if (active) openWallet(active);
 });
-$("#wallet-picker").addEventListener("click", () => accountSheet("Мои кошельки"));
+$("#wallet-picker").addEventListener("click", () => accountSheet(tr("Мои кошельки")));
 function dismissSheet() {
   if (reducedMotion.matches) return sheet.close();
   const exit = sheet.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(22px)" }],
@@ -628,7 +678,7 @@ $("#card-copy").onclick = async () => {
   const address = active.address;
   try {
     await navigator.clipboard.writeText(address);
-    $("#card-status").textContent = "Адрес скопирован";
+    $("#card-status").textContent = tr("Адрес скопирован");
   } catch {
     $("#card-status").textContent = address;
   }
@@ -677,7 +727,7 @@ function finishLaunch() {
 }
 
 async function start() {
-  announce(notice, "Загружаем кошельки…");
+  announce(notice, tr("Загружаем кошельки…"));
   try {
     const mode = await request("/api/mode");
     const badge = $("#demo");
@@ -691,7 +741,8 @@ async function start() {
         if (admin) button.onclick = () => adminPanel();
       }
     }).catch(() => { $("#admin").hidden = true; });
-    if (wallets.length) await openWallet(wallets[0]);
+    if (preference("hidden","false") === "true" && !balancesHidden) toggleBalances();
+    if (wallets.length) await openWallet(wallets[Number(preference("walletIndex","0"))] || wallets[0]);
     else registration.hidden = false;
     await access;
     announce(notice, "");
@@ -717,19 +768,19 @@ function marketSheet(code, amount, icon) {
   head.append(icon,pair,change);
   const card = el("section"), date = action("",()=>select(-1),"quote-date");
   const plot = el("canvas"), ticks = el("div"), tabs = el("div"), balance = el("footer");
-  const status = el("small"), retry = action("Повторить",()=>load(days));
+  const status = el("small"), retry = action(tr("Повторить"),()=>load(days));
   plot.tabIndex = 0;
   plot.setAttribute("role","slider");
-  plot.setAttribute("aria-label","Цена по времени");
+  plot.setAttribute("aria-label",tr("Цена по времени"));
   plot.setAttribute("aria-valuemin","0");
-  date.title = "К последней цене";
+  date.title = tr("К последней цене");
   card.append(date,plot,ticks);
   panel.append(head,card,tabs,status,retry,balance);
   showSheet(tokens[code],[panel]);
   let days, points=[], index=-1, timer, version=0;
-  const labels = {1:"24 ч",7:"7 дней",30:"30 дней"};
+  const labels = {1:tr("24 ч"),7:tr("7 дней"),30:tr("30 дней")};
   for (const d of Object.keys(labels)) tabs.append(action(labels[d],()=>load(d),"period"));
-  const time = (t,full=false)=>new Date(t*1000).toLocaleString("ru-RU",{
+  const time = (t,full=false)=>new Date(t*1000).toLocaleString(locale,{
     ...(full||days!=="1"?{day:"numeric",month:"short"}:{}),
     ...(full||days==="1"?{hour:"2-digit",minute:"2-digit"}:{})
   });
@@ -786,7 +837,7 @@ function marketSheet(code, amount, icon) {
       [...tabs.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===labels[d]));
     }
     retry.hidden=true;
-    status.hidden=!!points.length; status.textContent="Загружаем цены Kraken…";
+    status.hidden=!!points.length; status.textContent=tr("Загружаем цены Kraken…");
     try {
       const result=await request("/api/chart/"+code+"/"+d);
       if(id!==version||!panel.isConnected)return;
@@ -806,7 +857,7 @@ function marketSheet(code, amount, icon) {
     } catch(error) {
       if(id!==version)return;
       status.hidden=retry.hidden=false;
-      status.textContent=points.length?"Не удалось обновить график. Данные могут устареть.":error.message;
+      status.textContent=points.length?tr("Не удалось обновить график. Данные могут устареть."):error.message;
     }
     if(id===version&&panel.isConnected)timer=setTimeout(()=>load(d),30000);
   }

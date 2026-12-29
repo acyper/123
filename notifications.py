@@ -70,7 +70,7 @@ def receipt(row, app_url):
     stamp = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
     local = stamp.astimezone(timezone(timedelta(hours=3)))
     lines.extend(["", f"{local:%d.%m.%Y · %H:%M:%S} МСК",
-                  f"<i>Внутренняя операция PiccoWallet №{row['entry']}</i>"])
+                  f"<i>PiccoWallet · №{row['entry']}</i>"])
     params = dict(chat_id=row["chat"], text="\n".join(lines), parse_mode="HTML")
     if app_url and bot.valid_app(app_url):
         params["reply_markup"] = {"inline_keyboard": [[
