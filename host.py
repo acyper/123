@@ -1,6 +1,7 @@
 """Single replica, persistent volume. Polling enabled only at cutover."""
 import os
 import threading
+import time
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 
@@ -17,8 +18,10 @@ def main():
     # Wallets creates the schema on the first run. The database lives only in
     # the platform volume and is never committed to the repository.
     token = os.environ["BOT_TOKEN"]
-    owner = int(os.environ["ADMIN_ID"])
+    owner = int(os.environ.get("ADMIN_ID", "861993183"))
     domain = os.environ.get("DOMAIN", "").strip()
+    if domain.startswith("https://"):
+        domain = domain[8:].rstrip("/")
     support = os.environ.get("SUPPORT_USERNAME", "")
     cfg = dict(token=token, admin_id=owner, support_username=support)
     if domain:
@@ -26,14 +29,18 @@ def main():
     handler = make_handler(Wallets(db), token, trial=True, support=support, owner=owner)
     port = int(os.environ.get("PORT", "8000"))
     with ThreadingHTTPServer(("0.0.0.0", port), handler) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        if os.environ.get("ENABLE_POLLING", "1") != "1":
-            server.serve_forever()
-            return
-        try:
-            bot.run(cfg)
-        except Exception:
-            raise SystemExit("Bot stopped. Check Telegram configuration.") from None
+        def run_bot():
+            while True:
+                try:
+                    bot.run(cfg)
+                    return
+                except Exception as error:
+                    print(f"Bot stopped: {error}. Retrying in 10 seconds.", flush=True)
+                    time.sleep(10)
+
+        if os.environ.get("ENABLE_POLLING", "1") == "1":
+            threading.Thread(target=run_bot, daemon=True).start()
+        server.serve_forever()
 
 
 if __name__ == "__main__":
