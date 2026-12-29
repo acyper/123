@@ -24,8 +24,9 @@ WELCOME = (
 
 
 class APIError(Exception):
-    def __init__(self, code, detail):
+    def __init__(self, code, detail, retry_after=0):
         self.code = code
+        self.retry_after = retry_after
         super().__init__(f"Telegram API: {code} — {detail}")
 
 
@@ -106,7 +107,8 @@ class Telegram:
             raise APIError(0, "Нет соединения с Telegram. Проверь интернет.") from None
         if not result.get("ok"):
             detail = str(result.get("description", "Ошибка")).replace(self.token, "[скрыто]")
-            raise APIError(result.get("error_code", 0), detail)
+            raise APIError(result.get("error_code", 0), detail,
+                           result.get("parameters", {}).get("retry_after", 0))
         return result["result"]
 
 

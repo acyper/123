@@ -224,6 +224,7 @@ function drawBalances() {
   const note = balancesHidden ? "Суммы скрыты" : missing.length && pricesReady ?
     "Без курса · "+missing.join(", ") : stale ? "Последние доступные цены" : "Оценка в USD";
   $("#balance-note").textContent = "Внутренний баланс · " + note;
+  updateCard();
 }
 
 function drawHistory() {
@@ -589,6 +590,81 @@ registration.addEventListener("submit", async (event) => {
 
 const splash = $("#splash");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const cardDialog = $("#card-dialog");
+const stage = $("#card-stage");
+
+function updateCard() {
+  if (!cardDialog.open) return;
+  $("#card-name").textContent = "@" + active.username;
+  $("#card-address").textContent = shortAddress(active.address);
+  $("#card-total").textContent = $("#total").textContent;
+  $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
+  $("#card-note").textContent = $("#balance-note").textContent;
+}
+
+$("#open-card").onclick = () => {
+  $("#card-status").textContent = "";
+  cardDialog.showModal();
+  updateCard();
+  if (reducedMotion.matches) return;
+  const start = $(".balance-card").getBoundingClientRect();
+  const end = stage.getBoundingClientRect();
+  const dy = start.top + start.height / 2 - end.top - end.height / 2;
+  stage.animate([{transform: `translateY(${dy}px) scale(.96)`}, {transform: "none"}],
+    {duration: 380, easing: "cubic-bezier(.2,.8,.25,1)"});
+};
+$("#close-card").onclick = () => cardDialog.close();
+cardDialog.addEventListener("click", event => {
+  if (event.target !== cardDialog) return;
+  const rect = cardDialog.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) cardDialog.close();
+});
+$("#card-qr").onclick = () => {
+  cardDialog.close();
+  receive();
+};
+$("#card-copy").onclick = async () => {
+  const address = active.address;
+  try {
+    await navigator.clipboard.writeText(address);
+    $("#card-status").textContent = "Адрес скопирован";
+  } catch {
+    $("#card-status").textContent = address;
+  }
+};
+
+function tiltCard(event) {
+  if (!event.isPrimary || reducedMotion.matches) return;
+  // Measure the stationary hit area, never the rotating face.
+  const rect = stage.getBoundingClientRect();
+  const axis = value => Math.max(-1, Math.min(1, value * 2 - 1));
+  const x = axis((event.clientX - rect.left) / rect.width);
+  const y = axis((event.clientY - rect.top) / rect.height);
+  stage.classList.add("tracking");
+  stage.style.setProperty("--rx", -y * 10 + "deg");
+  stage.style.setProperty("--ry", x * 13 + "deg");
+  stage.style.setProperty("--light-x", 50 + x * 48 + "%");
+  stage.style.setProperty("--light-y", 50 + y * 48 + "%");
+  stage.style.setProperty("--shift", x * 8 + "px");
+}
+function levelCard() {
+  stage.classList.remove("tracking");
+  for (const prop of ["--rx","--ry","--light-x","--light-y","--shift"]) stage.style.removeProperty(prop);
+}
+stage.onpointerdown = event => {
+  if (!event.isPrimary || reducedMotion.matches) return;
+  stage.setPointerCapture(event.pointerId);
+  tiltCard(event);
+};
+stage.onpointermove = tiltCard;
+stage.onpointerleave = event => {
+  if (!stage.hasPointerCapture(event.pointerId)) levelCard();
+};
+stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = levelCard;
+cardDialog.addEventListener("close", levelCard);
+reducedMotion.addEventListener("change", levelCard);
+
 function finishLaunch() {
   if (reducedMotion.matches) {
     splash.remove();

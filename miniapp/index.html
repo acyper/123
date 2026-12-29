@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d15">
   <title>PiccoWallet</title>
-  <link rel="stylesheet" href="/app.css?v=usd2">
+  <link rel="stylesheet" href="/app.css?v=card1">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/controls.js?v=journal1"></script>
-  <script defer src="/app.js?v=usd2"></script>
+  <script defer src="/controls.js?v=card1"></script>
+  <script defer src="/app.js?v=card1"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -50,6 +50,11 @@
       <div id="dashboard" hidden>
         <section id="screen-wallet" aria-label="Кошелёк">
           <div class="balance-card">
+            <button type="button" id="open-card" aria-label="Открыть карточку кошелька" aria-haspopup="dialog">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/>
+              </svg>
+            </button>
             <h2>Общий баланс</h2>
             <button type="button" id="visibility" class="icon-button visibility" aria-label="Скрыть баланс" aria-pressed="false" title="Скрыть баланс"><span class="icon i-eye" aria-hidden="true"></span></button>
             <p class="total" id="total" aria-live="polite">—</p>
@@ -119,6 +124,41 @@
     </nav>
   </div>
 
+  <dialog id="card-dialog" aria-labelledby="card-title">
+    <div class="sheet-head">
+      <h2 id="card-title">Мой кошелёк</h2>
+      <button type="button" class="icon-button" id="close-card" aria-label="Закрыть"><span class="icon i-x" aria-hidden="true"></span></button>
+    </div>
+    <div id="card-stage">
+      <div class="wallet-face">
+        <svg class="card-gem" viewBox="0 0 160 152" aria-hidden="true">
+          <defs>
+            <linearGradient id="foil" x1="0" y1="0" x2=".82" y2="1">
+              <stop stop-color="#fff"/><stop offset=".32" stop-color="#72e4ff"/>
+              <stop offset=".57" stop-color="#3996ee"/><stop offset=".78" stop-color="#a1afff"/><stop offset="1" stop-color="#56fff1"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#foil)" d="M32 4H128L156 37V68L80 148 4 68V37Z"/>
+          <path fill="#fff" opacity=".66" d="M4 37 32 4 49 37ZM49 37 80 4 111 37Z M111 37 156 37 127 68Z"/>
+          <path fill="#0048a6" opacity=".72" d="M32 4H80L49 37ZM111 37 128 4 156 37ZM4 37 32 68 4 68ZM49 37 80 68H32ZM80 68 111 37 127 68ZM32 68 80 148V68ZM127 68 156 68 80 148Z"/>
+          <path fill="#0f2c69" opacity=".72" d="M4 68H32L80 148ZM80 68H127L80 148Z"/>
+          <path fill="none" stroke="#dcfaff" opacity=".6" d="M4 37H156L127 68H32ZM32 4 49 37 32 68 80 148 127 68 111 37 128 4M49 37 80 4 111 37 80 68Z"/>
+        </svg>
+        <div class="card-brand"><svg width="24" height="24" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>PiccoWallet</div>
+        <div class="card-value">
+          <strong id="card-total"></strong>
+          <p id="card-note"></p>
+        </div>
+        <div class="card-owner"><strong id="card-name"></strong><span id="card-address"></span></div>
+      </div>
+    </div>
+    <p id="card-hint">Проведи по карточке, чтобы наклонить её</p>
+    <div class="card-tools">
+      <button type="button" id="card-copy" class="secondary">Скопировать адрес</button>
+      <button type="button" id="card-qr" class="primary"><span class="icon i-scan-qr-code" aria-hidden="true"></span>Мой QR</button>
+    </div>
+    <p id="card-status" role="status"></p>
+  </dialog>
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
     <div class="sheet-head"><h2 id="sheet-title"></h2><button class="icon-button" id="close-sheet" type="button" aria-label="Закрыть"><span class="icon i-x" aria-hidden="true"></span></button></div>
     <div id="sheet-content"></div>

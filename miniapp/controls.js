@@ -39,10 +39,13 @@ function walletQR(address) {
   context.translate(center, center);
   context.fillStyle = "#fff";
   context.fillRect(-badge / 2, -badge / 2, badge, badge);
-  const scale = 7 * size / 130;
+  const square = 7 * size;
+  context.fillStyle = "#000";
+  context.fillRect(-square / 2, -square / 2, square, square);
+  const scale = 5.5 * size / 130;
   context.scale(scale, scale);
   context.translate(-65, -64);
-  context.fillStyle = "#061527";
+  context.fillStyle = "#fff";
   context.fill(new Path2D($("#diamond").getAttribute("d")), "evenodd");
   context.restore();
   box.append(canvas, el("figcaption", "PiccoWallet"));

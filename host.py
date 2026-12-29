@@ -6,6 +6,7 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer
 
 import bot
+import notifications
 from miniapp import Wallets, make_handler
 
 
@@ -26,7 +27,9 @@ def main():
     cfg = dict(token=token, admin_id=owner, support_username=support)
     if domain:
         cfg["mini_app_url"] = "https://" + domain + "/"
-    handler = make_handler(Wallets(db), token, trial=True, support=support, owner=owner)
+    wallets = Wallets(db)
+    handler = make_handler(wallets, token, trial=True, support=support, owner=owner)
+    notifications.install(wallets)
     port = int(os.environ.get("PORT", "8000"))
     with ThreadingHTTPServer(("0.0.0.0", port), handler) as server:
         def run_bot():
@@ -40,6 +43,7 @@ def main():
 
         if os.environ.get("ENABLE_POLLING", "1") == "1":
             threading.Thread(target=run_bot, daemon=True).start()
+        threading.Thread(target=notifications.run, args=(wallets, cfg), daemon=True).start()
         server.serve_forever()
 
 
