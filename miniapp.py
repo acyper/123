@@ -54,6 +54,9 @@ STATIC = {
 }
 
 
+for mark in ("sbp", "card", "stars"):
+    STATIC[f"/payout/{mark}.svg"] = (f"assets/payout/{mark}.svg", "image/svg+xml")
+
 for currency in PRECISION:
     icon = f"assets/tokens/{currency.lower()}.png"
     if (ROOT / icon).is_file():

@@ -35,6 +35,8 @@ class SwapTests(unittest.TestCase):
         self.assertEqual(data["balances"]["USDT"],"8")
         self.assertEqual(data["balances"]["RUB"],"199")
         self.assertEqual(sum(row["swap"] for row in data["history"]),2)
+        debit, = [r for r in data["history"] if r["swap"] and r["direction"]=="out"]
+        self.assertEqual((debit["received"], debit["target"], debit["fee"]), ("199","RUB","0.01"))
 
     def test_reject(self):
         for actor, changes in [(2,{}),(1,dict(receive="200")),(1,dict(amount="12")),(1,dict(target="USDT"))]:

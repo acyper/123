@@ -268,6 +268,14 @@ class Ledger:
                  "reversed": bool(row["reversed"]), "reversal": bool(row["reversal"])}
                 for row in rows
             ]
+            for item in history:
+                if item["swap"] and item["direction"] == "out":
+                    credit = db.execute(
+                        "SELECT currency, units FROM swaps JOIN ledger ON id=credit WHERE debit=?",
+                        (item["id"],),
+                    ).fetchone()
+                    item.update(target=credit["currency"],
+                                received=format_units(credit["currency"], int(credit["units"])))
         return {
             "balances": {currency: format_units(currency, units) for currency, units in balances.items()},
             "history": history,

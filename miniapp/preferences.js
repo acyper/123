@@ -89,6 +89,12 @@ function transactionDetail(op) {
   sum.dataset.direction = op.direction;
   box.append(sum,el("p",op.reversed ? tr("Отменена") : tr("Выполнено")),
     el("small",new Date(op.created_at).toLocaleString(locale)+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone));
+  if (op.received) {
+    box.append(el("strong","+"+(balancesHidden?"••••":op.received)+" "+op.target),
+      el("p",tr("Комиссия")+" · "+(balancesHidden?"••••":op.fee)+" "+op.currency));
+    showSheet(title,[box]);
+    return;
+  }
   for (const [label,name,address] of [[tr("Отправитель"),op.from,op.source],[tr("Получатель"),op.to,op.recipient]]) {
     box.append(el("p",label+" · "+(name ? "@"+name : tr("Система"))));
     if (address) box.append(el("code",address));

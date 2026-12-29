@@ -102,6 +102,9 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("Обмен валют", messages[0]["text"])
         self.assertIn("−1 GRAM", messages[0]["text"])
         self.assertIn("+199 RUB", messages[0]["text"])
+        self.assertNotIn("администратор", messages[0]["text"])
+        self.assertEqual(self.drain(), [])
+
     def test_exchange_rate_retry_and_frozen_threshold(self):
         for amount in ("0.199999", "0.2"):
             self.ledger.transfer(123, self.one, self.bob, "USDT", amount, uuid4().hex)

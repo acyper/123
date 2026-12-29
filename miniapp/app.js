@@ -126,6 +126,7 @@ async function updatePrices() {
     pricesReady = true;
     fetchingPrices = false;
     if (active) drawBalances();
+    if (sheet.open) sheetContent.firstElementChild?.refreshRates?.();
   }
 }
 
@@ -260,11 +261,13 @@ function drawBalances() {
 }
 
 function drawHistory() {
-  const items = (data?.history || []).map((operation) => {
+  const items = (data?.history || []).filter(op=>!op.swap || op.direction==="out").map((operation) => {
     const outgoing = operation.direction === "out";
     const title = el("strong", balancesHidden ? "••• " + operation.currency :
       (outgoing ? "−" : "+") + formatAmount(operation.amount) + " " + operation.currency);
     title.dataset.direction = operation.direction;
+    if (operation.received && !balancesHidden)
+      title.textContent += " → +" + operation.received + " " + operation.target;
     const party = outgoing ? operation.to : operation.from;
     const description = operation.swap ? tr("Обмен") : party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
     const date = new Date(operation.created_at).toLocaleString(locale);
@@ -1019,7 +1022,7 @@ function swapSheet() {
       (n>0?"≈ "+displayEstimate(n*rate*0.995):"0")+" "+b;
     info.textContent = t("Доступно · ","Available · ")+(balancesHidden?"•••":data?.balances[pay.select.value]??"—")+" "+pay.select.value;
     status.textContent="";
-    submit.disabled=false;
+    submit.disabled=a===b || !Number.isFinite(n) || n<=0;
     submit.textContent=t("Рассчитать","Get quote");
   }
   const submit = action("",async()=>{
@@ -1049,10 +1052,11 @@ function swapSheet() {
       }
     } finally {
       if(current===version) submit.disabled=false;
-      controls.forEach(c=>c.disabled=false);
+      if(confirming) controls.forEach(c=>c.disabled=false);
     }
   },"primary");
   box.oninput=reset;
+  box.refreshRates=()=>{if(!pending && !submit.disabled) reset();};
   box.append(pay.row,amount,info,reverse,get.row,output,el("small",t("Внутренний обмен · комиссия 0,5% с округлением вверх","Internal swap · 0.5% fee rounded up")),status,submit);
   reset();
   showSheet(tr("Обмен"),[box]);
@@ -1087,7 +1091,7 @@ function payoutSheet(kind,title){
   const submit=action(t("Оставить заявку","Request review"),()=>{
     if(!calculate()) return;
     const text=[t("Запрос на проверку доступности","Availability inquiry"),title,
-      kind==="card"?region.value:"",stars?recipient.value.trim():"",
+      kind==="card"?region.value:"",stars?"@"+recipient.value.trim().replace(/^@/,""):"",
       cost.textContent,receive.textContent,fee.textContent,t("Без оплаты","Unpaid")].filter(Boolean).join(" / ");
     const link=el("a",t("Написать @PiccoSupport","Contact @PiccoSupport"),"primary draft");
     link.href="https://t.me/PiccoSupport?text="+encodeURIComponent(text);
@@ -1103,9 +1107,11 @@ function payoutSheet(kind,title){
     submit.disabled=true;
     const code=asset.select.value, raw=amount.value.trim().replace(",",".");
     const rate=code==="RUB"?1:Number(quote(code)?.price)/Number(quote("RUB")?.price);
-    const valid=/^@[a-zA-Z][a-zA-Z0-9_]{4,31}$/.test(recipient.value.trim());
+    const user=recipient.value.trim().replace(/^@/,"");
+    const valid=/^[a-zA-Z][a-zA-Z0-9_]{4,31}$/.test(user);
     profile.hidden=!stars||!valid;
-    if(valid) profile.href="https://t.me/"+recipient.value.trim().slice(1);
+    if(valid) profile.href="https://t.me/"+user;
+    else profile.removeAttribute("href");
     hint.textContent=stars?(valid?t("Проверьте получателя вручную. Проверен только формат.","Verify manually. Only syntax is checked."):t("Введите @username","Enter @username")):"";
     const payLabel=t("Вы платите · ","You pay · ");
     const netLabel=t("Вы получаете · ","You receive · ");
@@ -1128,6 +1134,7 @@ function payoutSheet(kind,title){
     return !submit.disabled;
   }
   box.oninput=calculate;
+  box.refreshRates=calculate;
   box.append(asset.row,field,cost,receive,fee,hint,profile,el("small",note),submit);
   calculate();
   showSheet(title,[box]);
@@ -1136,22 +1143,13 @@ function payoutSheet(kind,title){
 for(const [kind,title,desc] of [
   ["sbp",labelFor("СБП","SBP"),labelFor("Банки России · 2%","Russian banks · 2%")],
   ["card",labelFor("Иностранные карты","International cards"),labelFor("Украина, Беларусь, ЕС · 2%","Ukraine, Belarus, EU · 2%")],
-  ["stars","Telegram Stars",labelFor("По имени пользователя · 1,30 ₽","By username · 1.30 RUB")]
+  ["stars","Telegram Stars",labelFor("По @username · 1,30 ₽","By username · 1.30 RUB")]
 ]){
   const button=action("",()=>payoutSheet(kind,title),"payout "+kind);
   const label=el("span",title);
   label.append(el("small",desc));
   const badge=el("b");
-  const glyph=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  glyph.setAttribute("viewBox","0 0 24 24");
-  glyph.setAttribute("width","27");
-  const path=document.createElementNS(glyph.namespaceURI,"path");
-  path.setAttribute("d",kind==="stars"?"M12 2L15.1 8.5 22 9.5 17 14.5 18.2 21.5 12 18.1 5.8 21.5 7 14.5 2 9.5 8.9 8.5Z":kind==="card"?"M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5ZM2 10H22M6 15H10":"M7 3H17Q19 3 19 5V19Q19 21 17 21H7Q5 21 5 19V5Q5 3 7 3ZM10 18H14M8 11H16L13 8M16 11L13 14");
-  path.setAttribute("fill",kind==="stars"?"currentColor":"none");
-  path.setAttribute("stroke","currentColor");
-  path.setAttribute("stroke-width","1.7");
-  path.setAttribute("stroke-linejoin","round");
-  glyph.append(path);badge.append(glyph);
+  badge.append(Object.assign(el("img"),{src:"/payout/"+kind+".svg",width:32,height:32,alt:""}));
   button.append(badge,label,el("span","›"));
   $("#payouts").append(button);
 }

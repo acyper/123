@@ -55,7 +55,7 @@ def receipt(row, app_url):
         local = stamp.astimezone(timezone(timedelta(hours=3)))
         text = "<b>Обмен валют</b>\n<b>−{} {} → +{} {}</b>\n\n{} МСК".format(
             paid, row["currency"], received, row["swap_currency"], f"{local:%d.%m.%Y · %H:%M:%S}")
-        return dict(chat_id=row["chat"], text=text, parse_mode="HTML")
+        return receipt_params(row["chat"], text, app_url)
     outgoing = row["chat"] == row["sender"]
     own = outgoing and row["chat"] == row["receiver"]
     if row["reverses"]:
@@ -78,7 +78,11 @@ def receipt(row, app_url):
     stamp = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
     local = stamp.astimezone(timezone(timedelta(hours=3)))
     lines.extend(["", f"{local:%d.%m.%Y · %H:%M:%S} МСК"])
-    params = dict(chat_id=row["chat"], text="\n".join(lines), parse_mode="HTML")
+    return receipt_params(row["chat"], "\n".join(lines), app_url)
+
+
+def receipt_params(chat, text, app_url):
+    params = dict(chat_id=chat, text=text, parse_mode="HTML")
     if app_url == bot.APP_LINK:
         params["reply_markup"] = {"inline_keyboard": [[
             {"text": "Открыть PiccoWallet", "url": bot.APP_LINK}

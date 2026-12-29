@@ -1,0 +1,3 @@
+SBP and Mastercard: @alfalab/icons-logotype 2.38.2 (MIT)
+https://www.npmjs.com/package/@alfalab/icons-logotype
+Telegram Web A GoldStar: https://github.com/Ajaxy/telegram-tt/blob/master/src/assets/icons/star/GoldStar.svg
