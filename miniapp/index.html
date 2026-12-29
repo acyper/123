@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d15">
   <title>PiccoWallet</title>
-  <link rel="stylesheet" href="/app.css?v=journal1">
+  <link rel="stylesheet" href="/app.css?v=usd2">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/controls.js?v=journal1"></script>
-  <script defer src="/app.js?v=journal1"></script>
+  <script defer src="/app.js?v=usd2"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -83,7 +83,7 @@
             </div>
             <input id="token-search" type="search" placeholder="Название или тикер" aria-label="Поиск токенов" hidden>
             <p id="overview-status" class="notice" role="status"></p>
-            <div class="asset-head" aria-hidden="true"><span>Актив · цена</span><span>24 ч</span><span>Баланс</span></div>
+            <div class="asset-head" aria-hidden="true"><span>Актив · цена</span><span>В USD</span><span>Баланс</span></div>
             <ul id="balances" class="token-list"></ul>
             <p id="empty-assets" class="empty" hidden>Токены не найдены.</p>
           </section>
@@ -97,7 +97,7 @@
         </section>
         <section class="page-section" id="screen-exchange" aria-labelledby="exchange-title" hidden>
           <h2 id="exchange-title">Обмен</h2>
-          <p class="empty">Обмен появится после подключения рыночных курсов.</p>
+          <p class="empty">Обмен пока недоступен.</p>
         </section>
         <section class="page-section" id="screen-services" aria-labelledby="services-title" hidden>
           <h2 id="services-title">Сервисы</h2>

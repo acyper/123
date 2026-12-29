@@ -206,6 +206,11 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if support:
                     mode["support_url"] = f"https://t.me/{support}"
                 return self.respond(200, mode)
+            if self.command == "GET" and self.path == "/api/prices":
+                if not demo:
+                    telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                import market
+                return self.respond(200, market.usd_prices())
             if self.command == "GET" and self.path.startswith("/api/chart/"):
                 import market
                 key = tuple(self.path.split("/")[3:])
