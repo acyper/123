@@ -1,6 +1,5 @@
 const english = {
   "Создать новый кошелёк": "Create a new wallet",
-  "Профиль привязан к Telegram. Внешние пополнения пока недоступны.": "Linked to your Telegram account. External deposits are not available yet.",
   "Новый кошелёк": "New wallet",
   "Название": "Name",
   "Свой эмодзи": "Custom emoji",

@@ -53,8 +53,8 @@ main:has(#welcome:not([hidden])) { padding:0 20px; }
 .welcome-brand svg { filter:drop-shadow(0 10px 26px #249efa44); }
 .welcome-brand h1 { font-size:clamp(32px,9vw,44px); font-weight:720; letter-spacing:-.055em; margin:0; }
 #welcome-create,#create .primary { min-height:52px; border-radius:17px; }
-#welcome p { color:#aab8ca; font-size:15px; line-height:1.5; max-width:340px; margin:13px auto; }
 #welcome-language {
+  margin-top:14px;
   display:flex; align-items:center; justify-content:center; gap:7px; color:#d5e6f5;
   font-size:14px; background:none; border:0; min-height:46px; margin:0 auto;
 }
@@ -91,7 +91,7 @@ main:has(#welcome:not([hidden])) { padding:0 20px; }
 #create-error:not(:empty) { margin-top:8px; }
 @media(prefers-reduced-motion:no-preference) {
   .welcome-brand svg { animation:welcome-gem .64s cubic-bezier(.15,.83,.3,1.12) both; }
-  .welcome-brand h1,#welcome-create,#welcome p,#welcome-language { animation:rise .45s .13s ease-out both; }
+  .welcome-brand h1,#welcome-create,#welcome-language { animation:rise .45s .13s ease-out both; }
   .emoji-option[aria-pressed=true] { animation:emoji-pick .28s ease-out; }
 }
 @keyframes welcome-gem { from { opacity:0; transform:translateY(14px) scale(.71) rotate(-8deg); } }

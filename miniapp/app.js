@@ -613,6 +613,28 @@ function dismissSheet() {
   exit.onfinish = () => sheet.close();
 }
 $("#close-sheet").addEventListener("click", dismissSheet);
+// A drag starting in a field or chart must not dismiss the dialog.
+function closeOnBackdrop(dialog, close) {
+  let startedOutside = false;
+  function outside(event) {
+    if (event.target !== dialog) return false;
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom;
+  }
+  dialog.addEventListener("pointerdown", event => {
+    startedOutside = event.isPrimary && event.button === 0 && outside(event);
+  });
+  dialog.addEventListener("pointercancel", () => { startedOutside = false; });
+  dialog.addEventListener("click", event => {
+    if (startedOutside && outside(event) && dialog.open) close();
+    startedOutside = false;
+  });
+}
+closeOnBackdrop(sheet, dismissSheet);
+closeOnBackdrop(createDialog, () => {
+  if (!registrationButton.disabled) createDialog.close();
+});
 sheet.addEventListener("cancel", (event) => {
   event.preventDefault();
   dismissSheet();
@@ -739,12 +761,7 @@ $("#open-card").onclick = () => {
     {duration: 380, easing: "cubic-bezier(.2,.8,.25,1)"});
 };
 $("#close-card").onclick = () => cardDialog.close();
-cardDialog.addEventListener("click", event => {
-  if (event.target !== cardDialog) return;
-  const rect = cardDialog.getBoundingClientRect();
-  if (event.clientX < rect.left || event.clientX > rect.right ||
-      event.clientY < rect.top || event.clientY > rect.bottom) cardDialog.close();
-});
+closeOnBackdrop(cardDialog, () => cardDialog.close());
 $("#card-qr").onclick = () => {
   cardDialog.close();
   receive();
