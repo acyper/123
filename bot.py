@@ -13,10 +13,9 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.local.json"
-START_ANIMATION = ROOT / "assets" / "picco-start.gif"
+START_ANIMATION = ROOT / "assets" / "picco-start.mp4"
 BOT_USERNAMES = {"piccoappbot", "piccoapp"}
 APP_LINK = "https://t.me/PiccoApp?startapp"
-WELCOME = "PiccoWallet — переводы внутри кошелька без комиссии."
 
 
 
@@ -128,7 +127,7 @@ def keyboard(cfg):
 
 def welcome(api, chat_id, cfg):
     markup = keyboard(cfg)
-    params = {"chat_id": chat_id, "caption": WELCOME, "reply_markup": markup}
+    params = {"chat_id": chat_id, "reply_markup": markup}
     cached = cfg.get("_start_file_id")
     if cached:
         try:
@@ -149,7 +148,7 @@ def welcome(api, chat_id, cfg):
         print(f"Welcome animation rejected ({error.code}); sending text.", flush=True)
     except OSError:
         print("Welcome animation unavailable; sending text.", flush=True)
-    return api.call("sendMessage", {"chat_id": chat_id, "text": WELCOME, "reply_markup": markup})
+    return api.call("sendMessage", {"chat_id": chat_id, "text": "PiccoWallet", "reply_markup": markup})
 
 
 def handle(api, update, cfg):

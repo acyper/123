@@ -19,16 +19,17 @@ class BotTests(unittest.TestCase):
         self.assertTrue(req.full_url.endswith("/sendAnimation"))
         raw = ("Content-Type: "+req.get_header("Content-type")+"\r\n\r\n").encode()+req.data
         fields = {p.get_param("name",header="content-disposition"):p for p in BytesParser(policy=default).parsebytes(raw).iter_parts()}
-        self.assertEqual(set(fields),{"animation","chat_id","reply_markup","caption"})
+        self.assertEqual(set(fields),{"animation","chat_id","reply_markup"})
         media = fields["animation"]
-        self.assertEqual(media.get_content_type(),"image/gif")
-        self.assertEqual(media.get_filename(),"picco-start.gif")
+        self.assertEqual(media.get_content_type(),"video/mp4")
+        self.assertEqual(media.get_filename(),"picco-start.mp4")
         data = media.get_payload(decode=True)
         self.assertEqual(data, START_ANIMATION.read_bytes())
-        self.assertEqual(data[6:10], b"\x2a\x03\xf8\x02")
+        self.assertEqual(data[4:8], b"ftyp")
         buttons = json.loads(fields["reply_markup"].get_payload(decode=True))["inline_keyboard"]
         self.assertEqual([r[0]["text"] for r in buttons],["Открыть PiccoWallet","Поддержка"])
         bot.welcome(api, 2, cfg)
+        self.assertNotIn("caption",json.loads(urlopen.call_args.args[0].data))
         self.assertEqual(json.loads(urlopen.call_args.args[0].data)["animation"],"cached")
 
     def test_media_rejected(self):
