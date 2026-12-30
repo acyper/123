@@ -117,6 +117,27 @@ class BotTests(unittest.TestCase):
                                         "text": f"/start@{username}"}}, {})
                 self.assertEqual(api.call.call_args.args[0], "sendAnimation")
 
+    def test_trial_owner_start(self):
+        cfg = dict(test_owner=7, mini_app_url="https://example.com/")
+        for user in [7, 8]:
+            api = Mock()
+            handle(api, {"message": {"chat": {"type": "private", "id": user}, "text": "/start"}}, cfg)
+            method, payload = api.call.call_args.args
+            self.assertEqual(method, "sendMessage")
+            self.assertEqual(payload["chat_id"], user)
+            if user == 7:
+                btn = payload["reply_markup"]["inline_keyboard"][0][0]
+                self.assertEqual(btn["web_app"]["url"], cfg["mini_app_url"])
+            else:
+                self.assertNotIn("reply_markup", payload)
+
+    def test_poll_after_menu_failure(self):
+        api = Mock()
+        api.call.side_effect = [{"username":"RunoApp"}, {}, bot.APIError(400,"menu"), StopIteration()]
+        with patch.object(bot, "Telegram", return_value=api), self.assertRaises(StopIteration):
+            bot.run(dict(token="dummy", test_owner=7))
+        self.assertEqual(api.call.call_args.args[0], "getUpdates")
+
     def test_url(self):
         self.assertTrue(valid_app("https://example.com"))
         self.assertFalse(valid_app("http://example.com"))

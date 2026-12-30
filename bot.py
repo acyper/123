@@ -157,8 +157,15 @@ def welcome(api, chat_id, cfg):
 
 
 def handle(api, update, cfg):
-    if cfg.get("test_owner") and update.get("message", {}).get("chat", {}).get("id") != cfg["test_owner"]:
-        return
+    if cfg.get("test_owner"):
+        message = update.get("message", {})
+        chat = message.get("chat", {})
+        if chat.get("id") != cfg["test_owner"]:
+            if (chat.get("type") == "private" and chat.get("id") and
+                    message.get("text", "").lower().split("@")[0].split()[:1] == ["/start"]):
+                print("RunoApp: start denied by owner check", flush=True)
+                api.call("sendMessage", {"chat_id": chat["id"], "text": "Закрытое тестирование. Войдите с аккаунта владельца."})
+            return
     callback = update.get("callback_query")
     if callback:
         notices = {
@@ -182,6 +189,11 @@ def handle(api, update, cfg):
         if target not in BOT_USERNAMES:
             return
     if cmd in ("/start", "/wallet"):
+        if cfg.get("test_owner"):
+            print("RunoApp: owner start received", flush=True)
+            return api.call("sendMessage", {"chat_id": chat["id"],
+                "text": "RunoWallet · Закрытое тестирование без реальных средств",
+                "reply_markup": keyboard(cfg)})
         welcome(api, chat["id"], cfg)
     elif cmd == "/support":
         args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки RunoWallet:",
@@ -213,8 +225,12 @@ def run(cfg):
     if webhook.get("url"):
         raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
     cfg["main_app"] = bool(me.get("has_main_web_app")) and not cfg.get("test_owner")
-    sync_menu(api, cfg)
-    check_at = time.monotonic() + 300
+    try:
+        sync_menu(api, cfg)
+        check_at = time.monotonic() + 300
+    except APIError as exc:
+        print(f"Menu setup failed ({exc.code}), polling continues", flush=True)
+        check_at = time.monotonic() + 30
     print(f"@{me['username']} запущен. Открой Telegram и отправь /start.")
     print("Mini App:", "подключён" if cfg.get("mini_app_url") else "ожидает адрес")
     print("Поддержка:", cfg.get("support_username") or SUPPORT_USERNAME)
@@ -227,10 +243,9 @@ def run(cfg):
         try:
             if time.monotonic() >= check_at:
                 check_at = time.monotonic() + 300
-                enabled = bool(api.call("getMe").get("has_main_web_app"))
-                if enabled != cfg["main_app"]:
-                    sync_menu(api, dict(cfg, main_app=enabled))
-                    cfg["main_app"] = enabled
+                if not cfg.get("test_owner"):
+                    cfg["main_app"] = bool(api.call("getMe").get("has_main_web_app"))
+                sync_menu(api, cfg)
             updates = api.call("getUpdates", params)
         except APIError as exc:
             if exc.code in (401, 403, 409):
