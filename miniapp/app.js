@@ -1162,6 +1162,63 @@ function swapSheet() {
   showSheet(tr("Обмен"),[box]);
 }
 
+function testPhoneField(){
+  const field=el("div",undefined,"sheet-list");
+  const label=el("label",labelFor("Телефон · тестовое поле","Phone · test field"));
+  const input=Object.assign(el("input"),{type:"tel",inputMode:"tel",autocomplete:"off",
+    placeholder:"+7 (___) ___-__-__",spellcheck:false});
+  const help=el("small",labelFor("Используйте вымышленный номер. Он не сохраняется и не входит в заявку.",
+    "Use a fictional number. It is not saved or included in the request."));
+  const status=el("small","","review-hint");
+  help.id="phone-help";
+  status.id="phone-validity";
+  status.setAttribute("role","status");
+  input.setAttribute("aria-describedby","phone-help phone-validity");
+  label.append(input);
+  field.append(label,help,status);
+  function format(raw,cursor){
+    let digits=raw.replace(/\D/g,"");
+    let count=raw.slice(0,cursor).replace(/\D/g,"").length;
+    if(/^\s*\+7/.test(raw)||(/^[78]/.test(digits)&&digits.length>=11)){
+      digits=digits.slice(1);
+      count--;
+    }
+    const invalid=/[^\d\s()+-]/.test(raw)||digits.length>10;
+    digits=digits.slice(0,10);
+    let value=!digits&&/^\s*(?:\+|[78]|\+7)$/.test(raw)?(raw.trim()==="+"?"+":"+7 ("):"";
+    if(raw==="8"||raw==="7"){
+      digits="";
+      value="+7 (";
+    }
+    for(let i=0;i<digits.length;i++){
+      value+=({0:"+7 (",3:") ",6:"-",8:"-"}[i]||"")+digits[i];
+    }
+    input.value=value;
+    let pos=Math.min(4,value.length);
+    while(pos<value.length&&count>0)if(/\d/.test(value[pos++]))count--;
+    input.setSelectionRange(pos,pos);
+    const ok=digits.length===10&&!invalid;
+    const error=invalid||(!ok&&digits.length>0);
+    input.setAttribute("aria-invalid",String(error));
+    announce(status,invalid?labelFor("Проверьте ввод и введите номер заново.","Check the number and re-enter it."):
+      ok?labelFor("Формат верный","Valid format"):
+      digits?labelFor("Нужно 10 цифр после +7","Enter 10 digits after +7"):"",error);
+    input.setCustomValidity(error?status.textContent:"");
+  }
+  input.oninput=()=>format(input.value,input.selectionStart);
+  input.onbeforeinput=e=>{
+    if(!e.cancelable||input.selectionStart!==input.selectionEnd||!/^deleteContent(Backward|Forward)$/.test(e.inputType))return;
+    e.preventDefault();
+    const step=e.inputType==="deleteContentBackward"?-1:1;
+    if(input.value.length<=4){format("",0);return;}
+    let i=input.selectionStart+(step<0?-1:0);
+    while(i>=4&&i<input.value.length&&!/\d/.test(input.value[i]))i+=step;
+    if(i>=4&&i<input.value.length)format(input.value.slice(0,i)+input.value.slice(i+1),i);
+  };
+  sheet.addEventListener("close",()=>format("",0),{once:true});
+  return field;
+}
+
 function payoutSheet(kind,title){
   const t=labelFor, stars=kind==="stars";
   const box=el("div",undefined,"sheet-list");
@@ -1270,7 +1327,7 @@ function payoutSheet(kind,title){
       row.append(logo,el("span",id?name:t("Другой","Other")),choice);
       banks.append(row);
     }
-    box.append(banks);
+    box.append(testPhoneField(),banks);
   }
   if(kind==="card"){
     const destination=el("label",kind==="card"?t("Регион","Region"):t("Банк получателя","Receiving bank"));
