@@ -72,8 +72,8 @@ def valid_tron_address(address):
 def configured_api(env):
     mode = env.get("APP_ENV", "development").strip().lower()
     if mode == "development":
-        if env.get("API_BASE_URL") or env.get("API_TOKEN"):
-            raise ValueError("Set APP_ENV=production for the account API")
+        # Shared hosts can inject generic API_* values unrelated to the wallet.
+        # Never inspect or forward them outside explicitly selected production.
         return None
     if mode != "production":
         raise ValueError("Invalid APP_ENV")

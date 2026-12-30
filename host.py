@@ -45,7 +45,7 @@ def build_service(env):
 def main():
     logging.basicConfig(level=logging.DEBUG if os.getenv("DEBUG", "").lower() == "true" else logging.INFO)
     cfg, handler, wallets = build_service(os.environ)
-    port = int(os.environ.get("PORT", "3000"))
+    port = int(os.environ.get("PORT") or "8000")
     with ThreadingHTTPServer(("0.0.0.0", port), handler) as server:
         def run_bot():
             while True:

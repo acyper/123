@@ -62,13 +62,25 @@ class AccountTests(unittest.TestCase):
             self.assertNotIn(ENV["API_TOKEN"], repr(cfg))
             install.assert_not_called()
         for change in (dict(APP_ENV="prod"), dict(API_TOKEN=""), dict(API_BASE_URL=""),
-                       dict(API_BASE_URL="http://example.org"), dict(APP_ENV="development")):
+                       dict(API_BASE_URL="http://example.org")):
             with self.assertRaises(ValueError):
                 build_service(dict(ENV, **change))
         with TemporaryDirectory() as data:
             cfg, _, db = build_service(dict(DATA_DIR=data, BOT_TOKEN="fixture"))
             self.assertIsNone(cfg["account_api"])
             self.assertEqual(db.path, Path(data) / "runo-test.sqlite3")
+
+    def test_host_injected_settings_do_not_activate_api(self):
+        for settings in (dict(API_TOKEN="platform"), dict(API_BASE_URL="non-wallet"),
+                         dict(API_TOKEN="platform", API_BASE_URL="non-wallet"),
+                         dict(ENV, APP_ENV="development")):
+            with self.subTest(keys=list(settings)), TemporaryDirectory() as data:
+                env = dict(settings, DATA_DIR=data, BOT_TOKEN="fixture")
+                with patch("wallet_api.WalletAPI") as client:
+                    cfg, _, wallets = build_service(env)
+                    client.assert_not_called()
+                    self.assertIsNone(cfg["account_api"])
+                    self.assertEqual(wallets.path, Path(data) / "runo-test.sqlite3")
 
     def test_overview(self):
         with patch.object(self.api, "_send", side_effect=[BALANCE, {"items": [TX]}]):
