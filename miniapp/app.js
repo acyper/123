@@ -392,7 +392,7 @@ function drawHistory() {
     const amount=(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency;
     const state=labelFor("Не отправлен","Not sent");
     const meta=attempt.masked+" · "+date.toLocaleString(locale);
-    const detail=action("",()=>externalWithdrawal(attempt,meta),"history-detail");
+    const detail=action("",externalWithdrawal,"history-detail");
     detail.append(el("strong",title+" · "+amount),el("b",state,"review-stage stage-0"),el("span",meta));
     row.append(detail);
     items.push(row);
@@ -550,20 +550,15 @@ function receive() {
 }
 
 
-function externalWithdrawal(transfer, historyMeta) {
-  const amount=(balancesHidden?"•••":formatAmount(transfer.amount))+" "+transfer.currency;
+function externalWithdrawal() {
   const panel=el("div",undefined,"sheet-list");
-  panel.append(el("strong",amount+" · "+labelFor("Не отправлен","Not sent")));
-  if(historyMeta) panel.append(el("p",historyMeta,"muted small"));
   panel.append(
-    el("p",labelFor("Для одобрения перевода на внешний кошелёк обратитесь в службу поддержки.",
-      "Contact support to request approval for a transfer to an external wallet."),"review-instructions"),
+    el("p",labelFor("Обратитесь в поддержку.","Please contact support."),"review-instructions"),
     el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."),"muted small")
   );
   if(supportUrl) panel.append(action(labelFor("Связаться с поддержкой","Contact support"),()=>support(),"primary"));
   else panel.append(el("p",tr("Аккаунт поддержки пока не подключён."),"muted small"));
-  if(!historyMeta) panel.append(action(labelFor("Изменить адрес","Edit address"),()=>transferForm(transfer.recipient,transfer)));
-  showSheet(labelFor("Требуется дополнительная проверка","Additional review required"),[panel]);
+  showSheet(labelFor("Требуется проверка перевода.","Transfer review required."),[panel]);
 }
 
 function transferForm(recipient = "", draft) {
@@ -611,7 +606,7 @@ function transferForm(recipient = "", draft) {
       if(!current())return;
       if(error.code==="external_recipient"){
         loadOverview(true);
-        externalWithdrawal(fields);
+        externalWithdrawal();
         return;
       }
       announce(status, error.message, true);
