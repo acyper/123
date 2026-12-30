@@ -217,7 +217,7 @@ def run(cfg):
     webhook = api.call("getWebhookInfo")
     if webhook.get("url"):
         raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
-    cfg["main_app"] = bool(me.get("has_main_web_app")) and not cfg.get("test_owner")
+    cfg["main_app"] = True
     try:
         sync_menu(api, cfg)
         check_at = time.monotonic() + 300
@@ -236,8 +236,7 @@ def run(cfg):
         try:
             if time.monotonic() >= check_at:
                 check_at = time.monotonic() + 300
-                if not cfg.get("test_owner"):
-                    cfg["main_app"] = bool(api.call("getMe").get("has_main_web_app"))
+                cfg["main_app"] = True
                 sync_menu(api, cfg)
             updates = api.call("getUpdates", params)
         except APIError as exc:
