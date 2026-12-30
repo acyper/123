@@ -131,8 +131,6 @@ def keyboard(cfg):
 def welcome(api, chat_id, cfg):
     markup = keyboard(cfg)
     params = {"chat_id": chat_id, "reply_markup": markup}
-    if cfg.get("test_owner"):
-        params["caption"] = "RunoWallet · Без реальных средств"
     cached = cfg.get("_start_file_id")
     if cached:
         try:
@@ -189,11 +187,6 @@ def handle(api, update, cfg):
         if target not in BOT_USERNAMES:
             return
     if cmd in ("/start", "/wallet"):
-        if cfg.get("test_owner"):
-            print("RunoApp: owner start received", flush=True)
-            return api.call("sendMessage", {"chat_id": chat["id"],
-                "text": "RunoWallet · Без реальных средств",
-                "reply_markup": keyboard(cfg)})
         welcome(api, chat["id"], cfg)
     elif cmd == "/support":
         args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки RunoWallet:",

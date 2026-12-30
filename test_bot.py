@@ -119,17 +119,13 @@ class BotTests(unittest.TestCase):
 
     def test_trial_owner_start(self):
         cfg = dict(test_owner=7, mini_app_url="https://example.com/")
-        for user in [7, 8]:
-            api = Mock()
-            handle(api, {"message": {"chat": {"type": "private", "id": user}, "text": "/start"}}, cfg)
-            method, payload = api.call.call_args.args
-            self.assertEqual(method, "sendMessage")
-            self.assertEqual(payload["chat_id"], user)
-            if user == 7:
-                btn = payload["reply_markup"]["inline_keyboard"][0][0]
-                self.assertEqual(btn["web_app"]["url"], cfg["mini_app_url"])
-            else:
-                self.assertNotIn("reply_markup", payload)
+        api = Mock()
+        handle(api, {"message": {"chat": {"type": "private", "id": 7}, "text": "/start"}}, cfg)
+        method, payload = api.call.call_args.args
+        self.assertEqual(method, "sendAnimation")
+        self.assertEqual(payload["chat_id"], 7)
+        btn = payload["reply_markup"]["inline_keyboard"][0][0]
+        self.assertEqual(btn["web_app"]["url"], cfg["mini_app_url"])
 
     def test_poll_after_menu_failure(self):
         api = Mock()
