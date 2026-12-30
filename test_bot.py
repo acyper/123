@@ -58,7 +58,7 @@ class BotTests(unittest.TestCase):
         self.assertEqual(rows[0][0]["text"], "Открыть RunoWallet")
         self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
         rows = keyboard(dict(cfg, main_app=True))["inline_keyboard"]
-        self.assertEqual(rows[0][0]["url"], "https://t.me/PiccoApp?startapp")
+        self.assertEqual(rows[0][0]["url"], "https://t.me/RunoApp?startapp")
         self.assertEqual(rows[1][0]["url"], "https://t.me/PiccoSupport")
 
     def test_start_sends_banner(self):
@@ -109,8 +109,8 @@ class BotTests(unittest.TestCase):
         self.assertEqual([call.args[0] for call in api.call.call_args_list],
                          ["getChatMenuButton", "getMyCommands"])
 
-    def test_start_accepts_both_usernames(self):
-        for username in ("PiccoAppBot", "PiccoApp"):
+    def test_start_accepts_runo_username(self):
+        for username in ("RunoApp", "runoapp"):
             with self.subTest(username=username):
                 api = Mock()
                 handle(api, {"message": {"chat": {"id": 123, "type": "private"},

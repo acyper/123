@@ -178,7 +178,7 @@ class Wallets:
                     return {"username": username, "address": address, "label": label, "emoji": emoji}
 
 
-def make_handler(wallets, token, demo=False, trial=False, support="", owner=None):
+def make_handler(wallets, token, demo=False, trial=False, support="", owner=None, test_owner=None):
     ledger = Ledger(wallets)
     with closing(wallets.connect()) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS external_attempts(
@@ -259,6 +259,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             actor = 1 if demo else None
             if self.path.startswith("/api/") and not demo:
                 actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                if test_owner is not None and actor != test_owner:
+                    raise RequestError(403, "Закрытое тестирование")
                 if self.path == "/api/pin" and self.command == "GET":
                     return self.respond(200, {"configured": pin.configured(wallets, actor)})
                 if self.path == "/api/pin" and self.command == "POST":

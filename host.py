@@ -15,22 +15,22 @@ def main():
     volume.mkdir(parents=True, exist_ok=True)
     if not volume.is_absolute():
         raise RuntimeError("DATA_DIR must be an absolute path")
-    db = volume / "picco-trial.sqlite3"
+    db = volume / "runo-test.sqlite3"
     # Wallets creates the schema on the first run. The database lives only in
     # the platform volume and is never committed to the repository.
     token = os.environ["BOT_TOKEN"]
     owner = int(os.environ.get("ADMIN_ID", "861993183"))
-    domain = os.environ.get("DOMAIN", "").strip()
+    domain = (os.environ.get("DOMAIN") or "bot-1798636335-5992-acyper.bothost.tech").strip()
     if domain.startswith("https://"):
         domain = domain[8:].rstrip("/")
     support = bot.SUPPORT_USERNAME
-    cfg = dict(token=token, admin_id=owner, support_username=support)
+    cfg = dict(token=token, test_owner=owner, admin_id=owner, support_username=support)
     if domain:
         cfg["mini_app_url"] = "https://" + domain + "/"
     wallets = Wallets(db)
-    handler = make_handler(wallets, token, trial=True, support=support, owner=owner)
+    handler = make_handler(wallets, token, trial=True, support=support, owner=owner, test_owner=owner)
     notifications.install(wallets)
-    port = int(os.environ.get("PORT", "8000"))
+    port = int(os.environ.get("PORT", "3000"))
     with ThreadingHTTPServer(("0.0.0.0", port), handler) as server:
         def run_bot():
             while True:

@@ -140,7 +140,7 @@ class NotificationTests(unittest.TestCase):
         self.ledger.transfer(123, self.one, self.two, "GRAM", "1", uuid4().hex)
         notifications.deliver_one(self.wallets, self.api, bot.APP_LINK)
         button = self.api.call.call_args.args[1]["reply_markup"]["inline_keyboard"][0][0]
-        self.assertEqual(button["url"], "https://t.me/PiccoApp?startapp")
+        self.assertEqual(button["url"], "https://t.me/RunoApp?startapp")
         self.assertEqual(button["text"], "Открыть RunoWallet")
         self.assertNotIn("web_app", button)
 

@@ -14,8 +14,8 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.local.json"
 START_ANIMATION = ROOT / "assets" / "runo-start.mp4"
-BOT_USERNAMES = {"piccoappbot", "piccoapp"}
-APP_LINK = "https://t.me/PiccoApp?startapp"
+BOT_USERNAMES = {"runoapp"}
+APP_LINK = "https://t.me/RunoApp?startapp"
 
 
 
@@ -131,6 +131,8 @@ def keyboard(cfg):
 def welcome(api, chat_id, cfg):
     markup = keyboard(cfg)
     params = {"chat_id": chat_id, "reply_markup": markup}
+    if cfg.get("test_owner"):
+        params["caption"] = "Тестовый кошелёк · Без реальных средств"
     cached = cfg.get("_start_file_id")
     if cached:
         try:
@@ -155,6 +157,8 @@ def welcome(api, chat_id, cfg):
 
 
 def handle(api, update, cfg):
+    if cfg.get("test_owner") and update.get("message", {}).get("chat", {}).get("id") != cfg["test_owner"]:
+        return
     callback = update.get("callback_query")
     if callback:
         notices = {
@@ -208,7 +212,7 @@ def run(cfg):
     webhook = api.call("getWebhookInfo")
     if webhook.get("url"):
         raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
-    cfg["main_app"] = bool(me.get("has_main_web_app"))
+    cfg["main_app"] = bool(me.get("has_main_web_app")) and not cfg.get("test_owner")
     sync_menu(api, cfg)
     check_at = time.monotonic() + 300
     print(f"@{me['username']} запущен. Открой Telegram и отправь /start.")
