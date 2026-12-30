@@ -181,9 +181,18 @@ button {letter-spacing:inherit}
   border-radius:0;font-size:11px;font-weight:530;gap:6px;color:#8c9cb3;
 }
 .bottom-nav button[aria-current=page] {color:#83ccff}
-.bottom-nav button[aria-current=page]:before {
-  content:"";width:32px;height:3px;border-radius:0 0 4px 4px;position:absolute;
-  top:-5px;background:#74c6ff;box-shadow:0 4px 15px #43acff62
+.bottom-nav::before {
+  content:"";position:absolute;pointer-events:none;top:-1px;left:6px;
+  width:calc(25% - 3px);height:3px;transform:translateX(var(--nav-x,0%));
+  background:linear-gradient(90deg,transparent,#87d9ff 28% 72%,transparent) center/42px 100% no-repeat;
+  filter:drop-shadow(0 3px 5px #43acff80);
+}
+.bottom-nav:has([data-screen="history"][aria-current]) {--nav-x:100%}
+.bottom-nav:has([data-screen="exchange"][aria-current]) {--nav-x:200%}
+.bottom-nav:has([data-screen="services"][aria-current]) {--nav-x:300%}
+.copy-check {
+  display:inline-block;vertical-align:middle;width:13px;height:7px;margin:-4px 8px 0 0;
+  border:solid #66e4ba;border-width:0 0 2px 2px;transform:rotate(-45deg);
 }
 .bottom-nav .icon {--icon-size:22px}
 .page-section>h2 {font-size:25px;margin:12px 0 18px}
@@ -289,11 +298,23 @@ button {letter-spacing:inherit}
 @media(prefers-reduced-motion:no-preference) {
   .balance-card, .sheet[open] {animation-duration:.27s}
   .bottom-nav button {transition:color .18s ease}
-  .bottom-nav button[aria-current=page]:before {animation:nav-in .22s ease-out}
+  .bottom-nav::before {transition:transform .32s cubic-bezier(.22,.86,.27,1)}
+  .bottom-nav button[aria-current=page] .icon {animation:nav-lift .36s ease-out}
+  .copy-check {animation:check-draw .32s ease-out}
+  #card-dialog[open] .wallet-face::before {
+    content:"";pointer-events:none;inset:0;position:absolute;
+    background:linear-gradient(112deg,transparent 35%,#d1f6ff39 48%,#dbfaff09 54%,transparent 65%) 100% 0/320% 100%;
+    animation:card-shine .95s .16s ease-in-out both;
+  }
   .action-icon {transition:transform .19s ease}
   .token-row svg path {animation:graph-in .26s ease-out}
 }
-@keyframes nav-in {from {transform:scaleX(.25);opacity:.2}}
+@keyframes nav-lift {40% {transform:translateY(-3px) scale(1.09)}}
+@keyframes check-draw {
+  from {opacity:0;transform:rotate(-45deg) scale(.5);clip-path:inset(0 100% 0 0)}
+  70% {opacity:1;transform:rotate(-45deg) scale(1.2);clip-path:inset(0)}
+}
+@keyframes card-shine {from {background-position:100% 0} to {background-position:0 0}}
 @keyframes graph-in {from {opacity:0}}
 
 /* Entry and identity */

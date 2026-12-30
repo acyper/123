@@ -11,39 +11,106 @@
   const start = [.23, -.14];
   let [yaw, pitch] = start;
   let vx = 0, vy = 0, frame = 0, last = 0, drag = null, returning = false;
-  const outline = [[-.54,-.84],[.54,-.84],[1,-.38],[1,.08],[.16,.94],[-.16,.94],[-1,.08],[-1,-.38]];
-  const rings = [[.71,.42],[.94,.23],[1,.06],[1,-.06],[.94,-.23],[.71,-.42]];
-  const points = rings.flatMap(([s,z]) => outline.map(([x,y]) => [s*x,s*y,z]));
-  const faces = [];
-  for (let i=0; i<40; i++) {
-    const j = i%8 === 7 ? i-7 : i+1;
-    if (i>=16 && i<24) faces.push([i,i+8,j+8,j]);
-    else faces.push([i,i+8,j],[j,i+8,j+8]);
+  // Rings from the top table to the girdle, then back to the reverse table.
+  const outline = [[-.56,-.77],[.56,-.77],[1,-.34],[1,-.14],[0,1.02],[-1,-.14],[-1,-.34]];
+  const rings = [[.61,.39],[.83,.285],[.973,.104],[1,.04],[1,-.04],
+                 [.973,-.104],[.83,-.285],[.61,-.39]];
+  const size=outline.length;
+  const points=rings.flatMap(([k,z])=>outline.map(([x,y])=>[x*k,y*k,z]));
+  const faces=[];
+  for (let i=0; i<points.length-size; ++i) {
+    const j=i%size===size-1 ? i-size+1 : i+1;
+    const ring=Math.floor(i/size);
+    if (ring>=2 && ring<=4) faces.push([i,i+size,j+size,j]);
+    else faces.push([i,i+size,j],[j,i+size,j+size]);
   }
-  const front = [0,1,2,3,4,5,6,7];
-  faces.push(front, front.map(i => 47-i));
+  const front=outline.map((_,i)=>i);
+  faces.push(front,front.map(i=>points.length-1-i));
 
-  function draw() {
-    const w=canvas.width, h=canvas.height, r=Math.min(w,h)*.365;
-    if (!r) return;
-    const c=Math.cos(yaw), s=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
-    const rotate = ([x,y,z]) => [x*c+z*s, y*cp-(z*c-x*s)*sp, y*sp+(z*c-x*s)*cp];
-    const xyz = points.map(rotate);
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.clearRect(0,0,w,h);
-    ctx.translate(w/2,h*.468);
-    ctx.scale(r,r);
+  function ramp(g, stops) {
+    for (const [t,color] of stops) g.addColorStop(t,color);
+    return g;
+  }
+  function bloom(x,y,rx,ry,color) {
     ctx.save();
-    ctx.translate(0,1.22);
-    ctx.scale(1,.095);
-    const pool=ctx.createRadialGradient(0,0,0,0,0,.88);
-    pool.addColorStop(0,"#288fff69");pool.addColorStop(1,"#1478ff00");
-    ctx.fillStyle=pool;
+    ctx.translate(x,y);
+    ctx.scale(rx,ry);
+    ctx.fillStyle=ramp(ctx.createRadialGradient(0,0,0,0,0,1),[[0,color],[1,"#008aff00"]]);
     ctx.fillRect(-1,-1,2,2);
     ctx.restore();
+  }
+  function glint([x,y], strength) {
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.globalAlpha=strength;
+    bloom(x,y,.23,.23,"#69ceffcc");
+    ctx.translate(x,y);
+    ctx.rotate(-.16);
+    ctx.scale(.12+.14*strength,.12+.14*strength);
+    for(let i=0;i<4;i++) {
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle=ramp(ctx.createLinearGradient(0,0,1,0),[[0,"#fff"],[1,"#8edbff00"]]);
+      ctx.beginPath();
+      ctx.moveTo(0,-.085);
+      ctx.quadraticCurveTo(.04,-.01,1,0);
+      ctx.quadraticCurveTo(.04,.01,0,.085);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function table(side, rotate, c, s, cp, sp, phase) {
+    ctx.save();
+    ctx.clip();
+    const [x,y]=rotate([0,0,side*rings[0][1]]);
+    ctx.transform(c*side,s*sp*side,0,cp,x,y);
+    ctx.fillStyle=ramp(ctx.createLinearGradient(-.36,-.59,.18,.52),[
+      [0,"#43e7ff"],[.26,"#087eea"],[.55,"#003ba8"],[.85,"#061954"],[1,"#036ada"]]);
+    ctx.fillRect(-1,-1,2,2);
+    // Faint internal reflections from the pavilion, locked to the stone.
+    for(let i=0;i<size;i++) {
+      const [ax,ay]=outline[i], [bx,by]=outline[(i+1)%size];
+      ctx.beginPath();
+      ctx.moveTo(ax*.61,ay*.61);
+      ctx.lineTo((ax+bx)*.305,(ay+by)*.305);
+      ctx.lineTo(.11*s,-.08);
+      ctx.fillStyle=i%2?"#0b277536":"#58dcff24";
+      ctx.fill();
+    }
+    const sweep=Math.sin(yaw*2+pitch+phase)*.82;
+    const sheen=ramp(ctx.createLinearGradient(sweep-.64,-.25,sweep+.64,.28),[
+      [0,"#ffffff00"],[.32,"#ffffff00"],[.51,"#c0faff65"],[.53,"#ffffff12"],[.71,"#ffffff00"]]);
+    ctx.fillStyle=sheen;
+    ctx.fillRect(-1,-1,2,2);
+    ctx.scale(.00555,.00555);
+    ctx.translate(-65,-72);
+    ctx.fillStyle="#001f65";
+    ctx.fill(mark,"evenodd");
+    ctx.translate(0,-2.5);
+    ctx.fillStyle=ramp(ctx.createLinearGradient(15,0,102,108),[
+      [0,"#d4f4ff"],[.32,"#fff"],[.48,"#abddff"],[.52,"#f8ffff"],[.76,"#fff"],[1,"#87c6ff"]]);
+    ctx.fill(mark,"evenodd");
+    ctx.restore();
+  }
+
+  let flashStart=-Infinity;
+  function draw(now) {
+    const w=canvas.width, h=canvas.height, r=Math.min(w,h)*.38;
+    if (!r) return;
+    const t=motion.matches ? 1 : clamp((now-flashStart)/1400,0,1);
+    const phase=t===1 ? 0 : (t-1)*Math.PI*2;
+    const c=Math.cos(yaw), s=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+    const rotate=([x,y,z])=>[x*c+z*s,y*cp-(z*c-x*s)*sp,y*sp+(z*c-x*s)*cp];
+    const xyz=points.map(rotate);
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,w,h);
+    ctx.translate(w/2,h*.45);
+    ctx.scale(r,r);
+    bloom(0,-.045,1.16,1.11,"#005ace69");
+    bloom(0,1.17,.92,.11,"#0080ff55");
+    bloom(0,1.17,.46,.026,"#67e9ffa8");
     ctx.lineJoin="round";
-    faces.forEach((face, index) => {
-      const [a,b,d] = face.map(i => xyz[i]);
+    faces.forEach((face,index)=>{
+      const [a,b,d]=face.map(i=>xyz[i]);
       const u=b.map((v,i)=>v-a[i]), v=d.map((n,i)=>n-a[i]);
       const nx=u[1]*v[2]-u[2]*v[1], ny=u[2]*v[0]-u[0]*v[2], nz=u[0]*v[1]-u[1]*v[0];
       if (nz<=0) return;
@@ -51,39 +118,35 @@
       ctx.beginPath();
       for (const i of face) ctx.lineTo(xyz[i][0],xyz[i][1]);
       ctx.closePath();
-      const cap=face.length===8;
-      const light=clamp((-.46*nx-.7*ny+.55*nz)/norm,0,1);
-      const glint=Math.pow(clamp((.55*nx-.25*ny+.8*nz)/norm,0,1),16);
-      const k=cap ? 0 : (index%2 ? 6 : -6);
-      const gradient=ctx.createLinearGradient(-.36,-.9,.45,.83);
-      const value=26+light*40+glint*24+k;
-      gradient.addColorStop(0,"hsl(193 100% "+Math.min(value+22,97)+"%)");
-      gradient.addColorStop(.52,"hsl(209 99% "+value+"%)");
-      gradient.addColorStop(1,"hsl(227 95% "+Math.max(14,value-17)+"%)");
-      ctx.fillStyle=gradient;
-      ctx.fill();
-      ctx.lineWidth=.006;
-      ctx.strokeStyle=gradient;
-      ctx.stroke();
-      ctx.strokeStyle=cap?"#dafaffae":"#d0f9ff42";
-      ctx.stroke();
-      if (cap) {
-        ctx.save();
-        ctx.clip();
-        const side=face===front?1:-1;
-        const [x,y]=rotate([0,0,side*.42]);
-        ctx.transform(c*side,s*sp*side,0,cp,x,y);
-        const sweep=Math.sin(yaw*2+pitch)*.84;
-        const sheen=ctx.createLinearGradient(sweep-.55,0,sweep+.55,.38);
-        sheen.addColorStop(0,"#ffffff00");sheen.addColorStop(.5,"#ffffff56");sheen.addColorStop(1,"#ffffff00");
-        ctx.fillStyle=sheen;ctx.fillRect(-1,-1,2,2);
-        ctx.scale(.0066,.0066);ctx.translate(-65,-72);
-        ctx.fillStyle="#072152";ctx.fill(mark,"evenodd");
-        ctx.translate(0,-2.5);
-        ctx.fillStyle="#f1fbff";ctx.fill(mark,"evenodd");
-        ctx.restore();
+      if (face.length===size) {
+        table(face===front?1:-1,rotate,c,s,cp,sp,phase);
+      } else {
+        const angle=Math.atan2(ny,nx);
+        const incidence=nz/norm;
+        const light=.5+.5*Math.cos(angle*2.7+incidence*8+index*1.7+.35*Math.sin(phase));
+        const reflection=.14+.72*light;
+        const g=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);
+        const rim=face.length===4;
+        ctx.fillStyle=ramp(g,[
+          [0,rim?"#e1fcff":light>.53?"#76faff":"#074fc2"],
+          [reflection*.8,light>.64?"#00aafa":"#061c6a"],
+          [reflection,light>.42?"#d5ffff":"#086ae5"],
+          [reflection+.037,light>.55?"#56caff":"#002981"],
+          [1,rim?"#187ad7":light>.42?"#0150d4":"#040e3c"]]);
+        ctx.fill();
+        ctx.lineWidth=.009;
+        ctx.strokeStyle=ctx.fillStyle;
+        ctx.stroke();
       }
+      ctx.lineWidth=face.length===size ? .009 : .004;
+      ctx.strokeStyle=face.length===3?"#a4edff69":"#dbffffcd";
+      ctx.stroke();
     });
+    const ring=c>=0?2:5;
+    const intensity=Math.sin(phase+2*yaw-pitch);
+    glint(xyz[ring*size],.64+.31*intensity);
+    glint(xyz[ring*size+3],.53-.35*intensity);
+    if(t<1) glint(xyz[ring*size+1],Math.sin(Math.PI*t)**6);
   }
 
   function tick(now) {
@@ -100,21 +163,21 @@
       const decay=Math.exp(-dt/245);
       vx*=decay; vy*=decay;
     }
-    draw();
-    if (returning || (!drag && !motion.matches && Math.abs(vx)+Math.abs(vy)>.00008)) request();
+    draw(now);
+    if (returning || (!motion.matches && (now-flashStart<1400 || (!drag && Math.abs(vx)+Math.abs(vy)>.00008)))) request();
   }
   function request() {
     if (!frame && view.open) frame=requestAnimationFrame(tick);
   }
   function resize() {
     if (!view.open) return;
-    const ratio=Math.min(devicePixelRatio||1,2.5);
+    const ratio=clamp(devicePixelRatio||1,2,2.5);
     canvas.width=Math.round(canvas.clientWidth*ratio);
     canvas.height=Math.round(canvas.clientHeight*ratio);
     request();
   }
   function reset() {
-    vx=vy=0; returning=true; last=performance.now(); request();
+    vx=vy=0; returning=true; flashStart=last=performance.now(); request();
   }
   canvas.onpointerdown=e=>{
     if (!e.isPrimary || e.button!==0) return;
@@ -135,7 +198,8 @@
     if (drag?.id!==e.pointerId) return;
     if (e.type!=="pointerup" || e.timeStamp-drag.time>85 || motion.matches) vx=vy=0;
     if (e.type==="pointerup" && drag.travel<.07 && !motion.matches) {
-      vx=.006;
+      flashStart=performance.now();
+      vx=.013;
       vy=0;
     }
     drag=null;last=performance.now();request();

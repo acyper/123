@@ -502,6 +502,13 @@ function toggleBalances() {
   drawHistory();
 }
 
+function confirmCopy(node, text) {
+  node.textContent = text;
+  const check = el("span", "", "copy-check");
+  check.setAttribute("aria-hidden", "true");
+  node.prepend(check);
+}
+
 function receive() {
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
@@ -510,7 +517,7 @@ function receive() {
   buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
       await navigator.clipboard.writeText(address.textContent);
-      messages.textContent = tr("Адрес скопирован.");
+      confirmCopy(messages, tr("Адрес скопирован."));
     } catch {
       const selection = window.getSelection();
       if (selection) {
@@ -959,7 +966,7 @@ $("#card-copy").onclick = async () => {
   const address = active.address;
   try {
     await navigator.clipboard.writeText(address);
-    $("#card-status").textContent = tr("Адрес скопирован");
+    confirmCopy($("#card-status"), tr("Адрес скопирован"));
   } catch {
     $("#card-status").textContent = address;
   }
