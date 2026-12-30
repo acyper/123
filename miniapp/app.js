@@ -1188,7 +1188,6 @@ function payoutSheet(kind,title){
   hint.className="review-hint";
   hint.setAttribute("role","status");
   let count=0n;
-  const note=t("Заявку проверит модератор. При отправке баланс не изменится.","A moderator will review your request. Submitting it leaves your balance unchanged.");
   const key=crypto.randomUUID();
   const submit=action(t("Оставить заявку","Request review"),async()=>{
     if(!calculate()) return;
@@ -1199,8 +1198,9 @@ function payoutSheet(kind,title){
         destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key});
       loadOverview(true);
       if(box.isConnected && sheet.open)showSheet(t("Заявка отправлена","Request submitted"),[
-        el("p",t("Следите за рассмотрением в истории. Выплату нужно проверить по факту зачисления.","Track the review in History. Verify receipt in the destination account.")),
-        action(tr("Поддержка"),support,"primary")]);
+        el("p",t("Заявка сохранена в истории. Списание отображается отдельной операцией.","Request saved in History. Debits appear as separate transactions.")),
+        action(t("Открыть историю","Open history"),()=>{sheet.close();showScreen("history");},"primary"),
+        action(tr("Поддержка"),support)]);
     }catch(e){announce(hint,e.message,true);submit.disabled=false;}
   },"primary");
   function calculate(){
@@ -1277,7 +1277,7 @@ function payoutSheet(kind,title){
     destination.append(region);
     box.append(destination);
   }
-  box.append(el("small",note),submit);
+  box.append(submit);
   calculate();
   showSheet(title,[box]);
 }
