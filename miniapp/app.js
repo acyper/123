@@ -27,6 +27,7 @@ let active;
 let data;
 let supportUrl = "";
 let adminView = false;
+let productionUI;
 let overviewVersion = 0;
 let balancesHidden = false;
 let sortByBalance = false;
@@ -274,7 +275,7 @@ function tokenRow(currency, amount) {
   const longPrice=labels.lastChild.textContent.length>10;
   row.classList.toggle("long-price",longPrice);
   identity.append(icon, labels);
-  const equivalent = el("span", balancesHidden ? "•••" : amount === undefined ? "…" :
+  const equivalent = el("span", balancesHidden ? "•••" : amount === undefined ? (productionUI?"—":"…") :
     dollars(usdValue(currency, amount), denomination.value), "market-trend");
   const money = el("div", undefined, "asset-amount");
   money.append(el("strong", balancesHidden ? "•••" : formatAmount(amount)),equivalent);
@@ -330,7 +331,9 @@ function drawBalances() {
     if (value && Date.now()/1000 - quote(code).time > 120) stale = true;
   }
   const number = $("#total");
-  const display = !data || (missing.length && !pricesReady) ? "…" :
+  const display = productionUI && !data ? "—" :
+    productionUI && missing.length ? formatAmount(productionUI.account.available)+" "+productionUI.account.currency :
+    !data || (missing.length && !pricesReady) ? "…" :
     missing.length && !total ? tr("Нет курса") : (missing.length ? "≥ " : "") + dollars(total, denomination.value);
   if (denomination.value !== "USD" && total && quote(denomination.value))
     stale ||= Date.now()/1000 - quote(denomination.value).time > 120;
@@ -342,6 +345,12 @@ function drawBalances() {
   const note=$("#price-status");
   note.textContent=balancesHidden?"":missing.length && pricesReady ?
     tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : "";
+  if(productionUI && !balancesHidden && productionUI.account){
+    const a=productionUI.account;
+    const available=labelFor("Доступно · ","Available · ")+a.available+" "+a.currency;
+    const reserve=Number(a.locked)?labelFor("Резерв ","Reserved ")+a.locked:"";
+    note.textContent=[available,reserve,stale?tr("Последние доступные цены"):""].filter(Boolean).join(" · ");
+  }
   updateCard();
 }
 
@@ -354,6 +363,7 @@ function reviewText(r){
     balancesHidden?"•••":formatAmount(r.amount)+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
 }
 function drawHistory() {
+  if(productionUI)return productionUI.renderHistory();
   const items = (data?.history || []).filter(op=>!op.swap || op.direction==="out").map((operation) => {
     const outgoing = operation.direction === "out";
     const title = el("strong", balancesHidden ? "••• " + operation.currency :
@@ -458,6 +468,9 @@ function showSheet(title, content) {
 }
 
 function accountSheet(title) {
+  if(productionUI)return showSheet(title,[el("strong",active.label),
+    action(tr("Обновить"),()=>{sheet.close();productionUI.refresh();}),
+    action(tr("Настройки"),()=>{sheet.close();showScreen("services");})]);
   const list = el("div", undefined, "sheet-list");
   for (const wallet of wallets) {
     const choice = action([wallet.emoji,wallet.label || "@"+wallet.username].filter(Boolean).join(" "), () => {
@@ -510,6 +523,7 @@ function confirmCopy(node, text) {
 }
 
 function receive() {
+  if(productionUI)return showSheet(tr("Получить"),[el("p",labelFor("Адрес для пополнения недоступен.","Deposit address unavailable."),"muted"),action(tr("Поддержка"),()=>support())]);
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
   const messages = el("p", tr(adminView ? "ID кошелька RunoWallet" : "Не отправляй на этот адрес средства из других сетей."), "muted small");
@@ -580,6 +594,7 @@ function transferForm(recipient = "", draft) {
   }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if(productionUI)return;
     const status = form.querySelector(".notice");
     const button = form.querySelector("button");
     if (button.disabled) return;
@@ -624,6 +639,10 @@ function transferForm(recipient = "", draft) {
       button.disabled = false;
     }
   });
+  if(productionUI){
+    form.querySelector("button").disabled=true;
+    form.append(el("small",labelFor("Переводы недоступны.","Transfers unavailable.")));
+  }
   showSheet(tr("Отправить"), [form]);
 }
 
@@ -937,8 +956,8 @@ const stage = $("#card-stage");
 
 function updateCard() {
   if (!cardDialog.open) return;
-  $("#card-name").textContent = "@" + active.username;
-  $("#card-address").textContent = shortAddress(active.address);
+  $("#card-name").textContent = productionUI ? active.label : "@" + active.username;
+  $("#card-address").textContent = productionUI ? "" : shortAddress(active.address);
   $("#card-total").textContent = $("#total").textContent;
   $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
   $("#card-total").classList.toggle("long", $("#total").classList.contains("long"));
@@ -1029,6 +1048,14 @@ async function start() {
   announce(notice, tr("Загружаем кошельки…"));
   try {
     const mode = await request("/api/mode");
+    if(mode.production){
+      productionUI=productionDashboard(mode);
+      productionUI.refresh();
+      updatePrices();
+      drawBalances();
+      if(preference("hidden","false")==="true" && !balancesHidden)toggleBalances();
+      return;
+    }
     $("#balance-note").hidden = !(mode.demo || mode.trial);
     $("#balance-note").textContent = labelFor("Без реальных средств", "No real funds");
     if (!mode.demo && !walletSession) {
@@ -1057,7 +1084,8 @@ async function start() {
 function refreshWallet() {
   if (document.hidden || !active || registration.hidden === false) return;
   updatePrices();
-  if (data) loadOverview(true);
+  if(productionUI)productionUI.refresh();
+  else if (data) loadOverview(true);
 }
 setInterval(refreshWallet, 30000);
 document.addEventListener("visibilitychange", refreshWallet);
@@ -1169,7 +1197,7 @@ function marketSheet(code, amount, icon) {
 }
 
 function overBalance(code,raw){
-  if(!data?.balances || !/^\d{1,12}([.]\d{1,18})?$/.test(raw))return false;
+  if(data?.balances?.[code]===undefined || !/^\d{1,12}([.]\d{1,18})?$/.test(raw))return false;
   const units=v=>{const [w,f=""]=v.split(".");return BigInt(w+f.padEnd(18,"0"));};
   return units(raw)>units(data.balances[code]);
 }
@@ -1229,8 +1257,8 @@ function swapSheet() {
       announce(status,tr("Недостаточно средств."),true);
       submit.disabled=true;
     }
-    if(converting.has(active.address)) submit.disabled=true;
-    submit.textContent=t("Рассчитать","Get quote");
+    if(productionUI || converting.has(active.address)) submit.disabled=true;
+    submit.textContent=productionUI?t("Обмен недоступен","Swap unavailable"):t("Рассчитать","Get quote");
   }
   const submit = action("",async()=>{
     const current=version;
@@ -1274,7 +1302,7 @@ function swapSheet() {
     }
   },"primary");
   box.oninput=reset;
-  box.refreshRates=()=>{if(!pending && !submit.disabled) reset();};
+  box.refreshRates=()=>{if(!pending && (productionUI || !submit.disabled)) reset();};
   box.append(pay.row,amount,info,reverse,get.row,output,el("small",t("Комиссия 0,5%","0.5% fee")),status,submit);
   reset();
   showSheet(tr("Обмен"),[box]);
@@ -1429,7 +1457,7 @@ function payoutSheet(kind,title){
       receive.textContent=netLabel+"≈ "+displayEstimate(rub*.98)+" ₽";
       fee.textContent=t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
     }
-    submit.disabled=stars&&!valid || kind==="sbp"&&!region.value;
+    submit.disabled=!!productionUI || stars&&!valid || kind==="sbp"&&!region.value;
     if(overBalance(code,raw)){
       announce(hint,tr("Недостаточно средств."),true);
       submit.disabled=true;
@@ -1452,13 +1480,15 @@ function payoutSheet(kind,title){
       row.append(logo,el("span",id?name:t("Другой","Other")),choice);
       banks.append(row);
     }
-    box.append(testPhoneField(),banks);
+    if(!productionUI)box.append(testPhoneField());
+    box.append(banks);
   }
   if(kind==="card"){
     const destination=el("label",kind==="card"?t("Регион","Region"):t("Банк получателя","Receiving bank"));
     destination.append(region);
     box.append(destination);
   }
+  if(productionUI){submit.disabled=true;submit.textContent=t("Способ временно недоступен","Method unavailable");}
   box.append(submit);
   calculate();
   showSheet(title,[box]);

@@ -192,10 +192,26 @@ class AccountTests(unittest.TestCase):
                         return response.status, response.read().decode()
                     finally:
                         conn.close()
+                self.assertEqual(get("/api/mode")[0], 401)
+                self.assertFalse(json.loads(get("/api/mode", signature(456))[1])["admin"])
+                self.assertTrue(json.loads(get("/api/mode", signature(123))[1])["admin"])
+                for path in ("/api/prices", "/api/chart/BTC/1"):
+                    self.assertEqual(get(path)[0], 401)
+                with patch("market.usd_prices", return_value={"BTC": {"price": "1"}}):
+                    self.assertEqual(get("/api/prices", signature(456))[0], 200)
+                with patch("market.chart", return_value=[[1, "2"], [2, "3"]]) as chart:
+                    self.assertEqual(get("/api/chart/BTC/1", signature(456))[0], 200)
+                    self.assertEqual(get("/api/chart/BTC/3", signature(456))[0], 404)
+                    chart.assert_called_once_with("BTC", "1")
                 ui = get("/")[1] + get("/account.js")[1]
+                for screen in ("wallet", "exchange", "history", "services"):
+                    self.assertIn(f'id="screen-{screen}"', ui)
+                for asset in ("/app.js", "/account.js", "/preferences.js", "/wallet.css", "/account.css"):
+                    self.assertEqual(get(asset)[0], 200)
                 for label in ("Баланс", "Вывод", "Заявка на вывод принята. Вывод обрабатывает оператор"):
                     self.assertIn(label, ui)
-                for label in ("без реальных средств", "баланс · админ", "тест", "блокчейн", "режим кошелька"):
+                self.assertIn('id="admin-balance-title" hidden', ui)
+                for label in ("без реальных средств", "тест", "блокчейн", "режим кошелька"):
                     self.assertNotIn(label, ui.lower())
                 self.assertEqual(get("/api/account")[0], 401)
                 status, payload = get("/api/account", signature(456))
@@ -223,7 +239,7 @@ class AccountTests(unittest.TestCase):
                 with patch.object(api, "_send", side_effect=[BALANCE,dict(items=[TX])]) as send:
                     self.assertEqual(get("/api/account", "")[0], 401)
                     self.assertEqual(get("/api/account", signature(123,4000))[0], 401)
-                    for path in ("/api/pin", "/api/mode", "/api/admin/wallets", "/api/wallets"):
+                    for path in ("/api/pin", "/api/admin/wallets", "/api/wallets"):
                         self.assertEqual(get(path, signature(123))[0], 404)
                     send.assert_not_called()
                     status, payload = get("/api/account", signature(123))

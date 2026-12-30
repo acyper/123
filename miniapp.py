@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS wallet_labels (
 );
 """
 STATIC = {
+    "/account.js": ("miniapp/account.js", "text/javascript; charset=utf-8"),
+    "/account.css": ("miniapp/account.css", "text/css; charset=utf-8"),
     "/crystal.js": ("miniapp/crystal.js", "text/javascript; charset=utf-8"),
     "/inter-latin.woff2": ("miniapp/vendor/inter-latin.woff2", "font/woff2"),
     "/inter-cyrillic.woff2": ("miniapp/vendor/inter-cyrillic.woff2", "font/woff2"),
@@ -204,13 +206,25 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
     else:
         if wallets is not None or demo or trial or not owner or not token:
             raise ValueError("Invalid account service configuration")
-        assets = {k: STATIC[k] for k in ("/runo.svg", "/inter-latin.woff2",
-                  "/inter-cyrillic.woff2", "/ribbon.svg", "/crystal.js", "/app.css", "/wallet.css")}
-        assets.update({"/": ("miniapp/account.html", "text/html; charset=utf-8"),
-                       "/account.js": ("miniapp/account.js", "text/javascript; charset=utf-8"),
-                       "/account.css": ("miniapp/account.css", "text/css; charset=utf-8")})
 
     class Handler(BaseHTTPRequestHandler):
+        def is_market_request(self):
+            return self.command == "GET" and (self.path == "/api/prices" or self.path.startswith("/api/chart/"))
+
+        def market_data(self):
+            if self.command == "GET" and self.path == "/api/prices":
+                import market
+                return self.respond(200, market.usd_prices())
+            if self.command == "GET" and self.path.startswith("/api/chart/"):
+                import market
+                key = tuple(self.path.split("/")[3:])
+                if key not in market.locks:
+                    raise RequestError(404, "Пара не поддерживается.")
+                points = market.chart(*key)
+                if not points:
+                    raise RequestError(503, "Свежие данные Kraken временно недоступны.")
+                return self.respond(200, {"points": points})
+
         def log_message(self, format, *args):
             pass
 
@@ -269,6 +283,11 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 return self.respond(200, (ROOT / filename).read_bytes(), mime)
             if account_api is not None:
                 actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                if self.command == "GET" and self.path == "/api/mode":
+                    return self.respond(200, {"production": True, "admin": actor == owner,
+                                              "support_url": f"https://t.me/{support}" if support else ""})
+                if self.is_market_request():
+                    return self.market_data()
                 if self.command == "GET" and self.path == "/api/account":
                     started = time.monotonic()
                     account = account_api.overview(actor)
@@ -297,18 +316,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if self.path == "/api/pin" and self.command == "POST":
                     return self.respond(200, pin.authorize(wallets, actor, self.read_json()))
                 pin.require(wallets, actor, self.headers.get("X-Wallet-Session"))
-            if self.command == "GET" and self.path == "/api/prices":
-                import market
-                return self.respond(200, market.usd_prices())
-            if self.command == "GET" and self.path.startswith("/api/chart/"):
-                import market
-                key = tuple(self.path.split("/")[3:])
-                if key not in market.locks:
-                    raise RequestError(404, "Пара не поддерживается.")
-                points = market.chart(*key)
-                if not points:
-                    raise RequestError(503, "Свежие данные Kraken временно недоступны.")
-                return self.respond(200, {"points": points})
+            if self.is_market_request():
+                return self.market_data()
             overview = re.fullmatch(r"/api/wallets/([A-Za-z0-9_]+)/overview", self.path)
             if self.path == "/api/access" or self.path.startswith("/api/admin/"):
                 if self.path == "/api/access":
