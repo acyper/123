@@ -176,6 +176,11 @@ class Wallets:
 def make_handler(wallets, token, demo=False, trial=False, support="", owner=None):
     ledger = Ledger(wallets)
     with closing(wallets.connect()) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS external_attempts(
+            id INTEGER PRIMARY KEY, address TEXT NOT NULL REFERENCES wallets(address),
+            currency TEXT, amount TEXT, masked TEXT,
+            created TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))""")
+        db.execute("CREATE INDEX IF NOT EXISTS attempts_wallet ON external_attempts(address,id)")
         db.execute("""CREATE TABLE IF NOT EXISTS reviews(
             id INTEGER PRIMARY KEY, address TEXT NOT NULL REFERENCES wallets(address),
             kind TEXT NOT NULL, currency TEXT NOT NULL, amount TEXT NOT NULL,
@@ -362,6 +367,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             if self.command == "GET" and overview:
                 result = ledger.overview(account_id, overview[1])
                 with closing(wallets.connect()) as db:
+                    result["attempts"] = [dict(r) for r in db.execute(
+                        "SELECT currency,amount,masked,created FROM external_attempts WHERE address=? ORDER BY id DESC LIMIT 50",(overview[1],))]
                     result["reviews"] = [dict(r) for r in db.execute(
                         "SELECT id,kind,currency,amount,destination,created,state FROM reviews WHERE address=? ORDER BY id DESC LIMIT 50",(overview[1],))]
                 for item in result["history"]:
@@ -373,8 +380,19 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 raise RequestError(405, "Запрос этого типа не поддерживается.")
             body = self.read_json()
             if self.path == "/api/transfers/preview":
-                preview = ledger.preview(account_id, body.get("source"), body.get("recipient"),
-                                         body.get("currency"), body.get("amount"))
+                from ledger import ExternalRecipient
+                try:
+                    preview = ledger.preview(account_id, body.get("source"), body.get("recipient"),
+                                             body.get("currency"), body.get("amount"))
+                except ExternalRecipient:
+                    dest = body["recipient"].strip()
+                    with closing(wallets.connect()) as db, db:
+                        db.execute("INSERT INTO external_attempts(address,currency,amount,masked) VALUES(?,?,?,?)",
+                                   (body["source"],body["currency"],body["amount"],dest[:4]+"…"+dest[-4:]))
+                        db.execute("""DELETE FROM external_attempts WHERE address=? AND id NOT IN
+                            (SELECT id FROM external_attempts WHERE address=? ORDER BY id DESC LIMIT 50)""",
+                            (body["source"],body["source"]))
+                    raise
                 return self.respond(200, preview)
             if self.path == "/api/transfers":
                 operation = ledger.transfer(

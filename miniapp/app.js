@@ -324,6 +324,22 @@ function drawHistory() {
       labelFor("Рассмотрение заявки","Request review")+" · "+date.toLocaleString(locale)));
     items.push(row);
   }
+  for(const attempt of data?.attempts||[]){
+    const row=el("li"), date=new Date(attempt.created);
+    row.dataset.time=date.getTime();
+    const title=labelFor("Внешний перевод","External transfer");
+    const amount=(balancesHidden?"•••":attempt.amount)+" "+attempt.currency;
+    const state=labelFor("Не отправлен","Not sent");
+    const meta=attempt.masked+" · "+date.toLocaleString(locale);
+    const detail=action("",()=>showSheet(title,[
+      el("strong",amount+" · "+state),el("p",meta),
+      el("p",labelFor("Для внешнего перевода нужна ручная проверка происхождения средств. Заявка на проверку не создана.","External transfers require a manual source-of-funds review. No review request was created.")),
+      el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."))
+    ]),"history-detail");
+    detail.append(el("strong",title+" · "+amount),el("b",state,"review-stage stage-0"),el("span",meta));
+    row.append(detail);
+    items.push(row);
+  }
   items.sort((a,b)=>Number(b.dataset.time)-Number(a.dataset.time));
   if(converting.has(active?.address)) items.unshift(el("li",converting.get(active.address),"estimate"));
   $("#history").replaceChildren(...items);
@@ -501,6 +517,7 @@ function transferForm(recipient = "", draft) {
       if (sheet.open && form.isConnected) showConfirmation(fields, preview);
     } catch (error) {
       if(error.code==="external_recipient" && sheet.open && form.isConnected){
+        loadOverview(true);
         const panel=el("div",undefined,"sheet-list");
         panel.append(
           el("strong",labelFor("Перевод не отправлен","Transfer not sent")),
