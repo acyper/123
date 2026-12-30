@@ -149,14 +149,14 @@ async function adminPanel(saved={}) {
     function filter(){
       const term=search.value.trim().replace(/^@/,"").toLowerCase();
       const matches=(scope===1?mine:result.wallets).filter(w=>
-        (scope!==2||w.blocked)&&[w.username,w.address,String(w.telegram_id)].some(v=>v.toLowerCase().includes(term)));
+        (scope!==2||w.blocked)&&[w.username,w.handle||"",w.address,String(w.telegram_id)].some(v=>v.toLowerCase().includes(term)));
       list.replaceChildren();
       for(const wallet of matches.slice(0,limit)){
         const row=action("",()=>{
           const position={query:search.value,scope,limit,scroll:sheetContent.scrollTop};
           adminWallet(wallet,result.owner,()=>adminPanel(position));
         },"admin-row");
-        row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id));
+        row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id+(wallet.handle?" · TG @"+wallet.handle:"")));
         if(wallet.blocked)row.classList.add("blocked");
         list.append(row);
       }
@@ -166,7 +166,7 @@ async function adminPanel(saved={}) {
     search.oninput=()=>{limit=40;filter();};
     filter();
     const tabs=adminTabs([labelFor("Кошельки","Wallets"),labelFor("Журнал","Journal"),labelFor("Заявки","Requests")],i=>{
-      if(i===1)adminJournal(mine,tabs);
+      if(i===1)adminJournal(result.wallets,tabs);
       else if(i===2)reviewAdmin(tabs);
       else showWallets();
     });
@@ -184,7 +184,7 @@ function reviewAdmin(tabs){
   const search=adminSearch(labelFor("Имя или номер заявки","Name or request number"));
   const filter=el("select");
   filter.setAttribute("aria-label",labelFor("Статус","Status"));
-  filter.append(new Option(labelFor("Все статусы","All statuses"),""),...[0,1,2].map(n=>new Option(reviewStage(n).textContent,n)));
+  filter.append(new Option(labelFor("Все статусы","All statuses"),""),...[0,1,2,3].map(n=>new Option(reviewStage(n).textContent,n)));
   const list=el("div",undefined,"admin-reviews");
   const hint=el("p",labelFor("Завершение рассмотрения не подтверждает выплату.","Closing a review does not confirm payment."),"muted small");
   const status=el("p","","notice");
@@ -194,11 +194,14 @@ function reviewAdmin(tabs){
     const term=search.value.trim().replace(/^[@#]/,"").toLowerCase();
     for(const r of rows){
       if(filter.value!=="" && Number(filter.value)!==r.state)continue;
-      if(!r.username.toLowerCase().includes(term)&&!String(r.id).includes(term))continue;
+      if(!r.username.toLowerCase().includes(term)&&!String(r.id).includes(term)&&!String(r.telegram_id).includes(term))continue;
       const item=el("details"), summary=el("summary");
       const date=adminDate(r.created.replace(" ","T")+"Z");
       summary.append(el("strong","#"+r.id+" · @"+r.username),reviewStage(r.state),el("small",date+" · "+reviewText(r)));
-      item.append(summary);
+      item.append(summary,el("p","Telegram ID "+r.telegram_id,"muted small"));
+      if(r.state<2)item.append(action(labelFor("Отклонить","Reject"),()=>{
+        if(window.confirm(labelFor("Отклонить заявку №","Reject request #")+r.id+"?"))load({id:r.id,state:r.state,reject:true});
+      }));
       if(r.state<2)item.append(action(r.state?labelFor("Завершить рассмотрение","Finish review"):labelFor("Взять в работу","Start review"),
         ()=>load({id:r.id,state:r.state})));
       list.append(item);
@@ -238,7 +241,7 @@ function journalRow(entry, open) {
   return row;
 }
 
-function adminJournal(mine, tabs) {
+function adminJournal(allWallets, tabs) {
   const form = el("form", undefined, "journal-form");
   const list = el("div", undefined, "sheet-list");
   const status = el("p", "", "notice");
@@ -262,7 +265,7 @@ function adminJournal(mine, tabs) {
   const query = field("input","query",tr("Поиск по имени или адресу"));
   query.type = "search";
   query.placeholder = tr("@имя или адрес");
-  field("select","wallet",tr("Мои кошельки"),mine.map(w=>[w.address,"@"+w.username]));
+  field("select","wallet",tr("Все кошельки"),allWallets.map(w=>[w.address,"@"+w.username]));
   field("select","currency",tr("Все валюты"),Object.keys(tokens).map(c=>[c,c]));
   field("select","kind",tr("Все операции"),Object.entries(journalKinds));
   const period = field("select","period",tr("За всё время"),[[1,tr("За сутки")],[7,tr("За 7 дней")],[30,tr("За 30 дней")]]);
@@ -282,7 +285,7 @@ function adminJournal(mine, tabs) {
     more.hidden = true;
     announce(status,tr("Загружаем операции…"));
     try {
-      const page = await request("/api/admin/journal",{...filters,before:cursor});
+      const page = await request("/api/admin/journal",{...filters,before:cursor,all_wallets:true});
       if (current !== version) return;
       for (const entry of page.items) list.append(journalRow(entry,()=>details(entry.id)));
       cursor = page.next;
@@ -302,7 +305,7 @@ function adminJournal(mine, tabs) {
     showSheet(tr("Операция №")+id,[back,box]);
     announce(box,tr("Загружаем…"));
     try {
-      const {items:[entry]} = await request("/api/admin/journal",{id});
+      const {items:[entry]} = await request("/api/admin/journal",{id,all_wallets:true});
       if (!entry) throw new Error(tr("Операция не найдена."));
       box.replaceChildren(el("strong",journalKinds[entry.kind]+" · "+formatAmount(entry.amount)+" "+entry.currency),
         el("small",new Date(entry.created_at).toLocaleString(locale)+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone,"muted"));
@@ -386,7 +389,7 @@ async function adminWallet(wallet, owner, backToList) {
 function adminForm(wallet, owner, kind, entry, backToList) {
   const form = el("form", undefined, "sheet-list");
   const accountAction = kind === "block" || kind === "unblock";
-  const subject = accountAction ? tr("Все кошельки Telegram ID ") + wallet.telegram_id : "@" + wallet.username;
+  const subject = accountAction ? tr("Все кошельки Telegram ID ") + wallet.telegram_id : "@" + wallet.username+" · ID "+wallet.telegram_id;
   form.append(el("p", subject));
   function field(text, tag = "input") {
     const label = el("label", text);

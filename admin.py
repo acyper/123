@@ -27,7 +27,7 @@ class Admin:
                 AND id IN (SELECT MAX(id) FROM admin_log WHERE action IN ('block','unblock') GROUP BY target)
             """)}
             wallets = [dict(row, blocked=row["telegram_id"] in blocked)
-                       for row in db.execute("SELECT telegram_id, username, address FROM wallets ORDER BY rowid DESC")]
+                       for row in db.execute("SELECT w.telegram_id, w.username, w.address, p.handle FROM wallets w LEFT JOIN telegram_profiles p USING(telegram_id) ORDER BY w.rowid DESC")]
             totals = {}
             for wallet in wallets:
                 if wallet["telegram_id"] == actor:
@@ -41,6 +41,8 @@ class Admin:
         self.authorize(actor)
         params = {"owner": actor}
         conditions = ["(sender.telegram_id=:owner OR receiver.telegram_id=:owner)"]
+        if filters.get("all_wallets") is True:
+            conditions = ["1=1"]
         for key, clause in {
             "before": "ledger.id < :before", "id": "ledger.id = :id",
             "currency": "ledger.currency = :currency",

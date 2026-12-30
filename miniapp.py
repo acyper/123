@@ -25,8 +25,11 @@ ICON_PART = r"[\U0001f300-\U0001faff\u2190-\u2bff©®™]\ufe0f?[\U0001f3fb-\U00
 WALLET_ICON = re.compile(
     rf"(?:{ICON_PART})(?:\u200d{ICON_PART})*|[\U0001f1e6-\U0001f1ff]{{2}}|[0-9#*]\ufe0f?\u20e3"
 )
-RESERVED = {"admin", "administrator", "support", "picco", "piccowallet", "runo", "runowallet", "runowalletbot", "piccoappbot", "telegram", "system"}
+RESERVED = {"admin", "administrator", "support", "picco", "piccowallet", "runo", "runowallet", "runowalletbot", "runosup", "runoapp", "runoappbot", "piccoappbot", "telegram", "system"}
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS telegram_profiles (
+    telegram_id INTEGER PRIMARY KEY, handle TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS wallets (
     telegram_id INTEGER NOT NULL,
     slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 3),
@@ -83,6 +86,10 @@ class RequestError(ValueError):
 
 
 def telegram_id(init_data, token, *, now=None):
+    return verified_profile(init_data, token, now=now)[0]
+
+
+def verified_profile(init_data, token, *, now=None):
     if not init_data or len(init_data) > 8192:
         raise RequestError(401, "Открой RunoWallet из Telegram.")
     try:
@@ -103,14 +110,16 @@ def telegram_id(init_data, token, *, now=None):
         age = (time.time() if now is None else now) - int(fields["auth_date"])
         if not -30 <= age <= 3600:
             raise RequestError(401, "Вход устарел. Закрой приложение и открой его снова.")
-        account_id = json.loads(fields["user"])["id"]
+        user = json.loads(fields["user"])
+        account_id = user["id"]
         if type(account_id) is not int or not 0 < account_id < 2**52:
             raise ValueError
     except RequestError:
         raise
     except (ValueError, KeyError, TypeError):
         raise RequestError(401, "Не удалось подтвердить вход через Telegram.") from None
-    return account_id
+    handle = user.get("username")
+    return account_id, handle if isinstance(handle, str) and re.fullmatch(r"[A-Za-z0-9_]{1,32}", handle) else ""
 
 
 def new_wallet_address():
@@ -153,7 +162,7 @@ class Wallets:
         if not isinstance(emoji, str) or len(emoji) > 16 or (emoji and not WALLET_ICON.fullmatch(emoji)):
             raise RequestError(400, "Выбери один эмодзи.")
         if not isinstance(username, str) or not USERNAME.fullmatch(username):
-            raise RequestError(400, "Введи 5–12 символов. Начни с латинской буквы. Можно добавить цифры и _.")
+            raise RequestError(400, "Введи 6–12 символов. Начни с латинской буквы. Можно добавить цифры и _.")
         if len(username) == 5 or username.lower() in RESERVED:
             raise RequestError(409, "Это имя зарезервировано. Выбери другое.")
         with closing(self.connect()) as db, db:
@@ -308,13 +317,17 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 return self.respond(200, mode)
             actor = 1 if demo else None
             if self.path.startswith("/api/") and not demo:
-                actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                actor, handle = verified_profile(self.headers.get("X-Telegram-Init-Data"), token)
                 if test_owner is not None and actor != test_owner:
                     raise RequestError(403, "Закрытое тестирование")
                 if self.path == "/api/pin" and self.command == "GET":
                     return self.respond(200, {"configured": pin.configured(wallets, actor)})
                 if self.path == "/api/pin" and self.command == "POST":
-                    return self.respond(200, pin.authorize(wallets, actor, self.read_json()))
+                    session = pin.authorize(wallets, actor, self.read_json())
+                    with closing(wallets.connect()) as db, db:
+                        db.execute("""INSERT INTO telegram_profiles VALUES(?,?)
+                            ON CONFLICT(telegram_id) DO UPDATE SET handle=excluded.handle""", (actor, handle))
+                    return self.respond(200, session)
                 pin.require(wallets, actor, self.headers.get("X-Wallet-Session"))
             if self.is_market_request():
                 return self.market_data()
@@ -330,9 +343,13 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                             i, state = body.get("id"), body.get("state")
                             if type(i) != int or not 0 < i < 2**63 or type(state) != int or state not in (0,1):
                                 raise RequestError(400, "Проверь заявку.")
-                            db.execute("UPDATE reviews SET state=state+1 WHERE id=? AND state=?", (i,state))
+                            target = 3 if body.get("reject") is True else state+1
+                            db.execute("BEGIN IMMEDIATE")
+                            if not db.execute("UPDATE reviews SET state=? WHERE id=? AND state=?", (target,i,state)).rowcount:
+                                raise RequestError(409, "Статус изменился. Обнови список.")
+                            db.commit()
                         return self.respond(200, [dict(r) for r in db.execute(
-                            "SELECT reviews.*, username FROM reviews JOIN wallets USING(address) ORDER BY state,id LIMIT 100")])
+                            "SELECT reviews.*, username, telegram_id FROM reviews JOIN wallets USING(address) ORDER BY state>=2, id DESC")])
                 if self.command == "POST" and self.path == "/api/admin/journal":
                     return self.respond(200, admin.journal(actor, self.read_json()))
                 if self.command == "GET" and self.path == "/api/admin/wallets":
@@ -371,6 +388,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if not all(isinstance(v,str) for v in (address,kind,currency,amount,dest,key)):
                     raise RequestError(400, "Проверь заявку.")
                 if not REQUEST_ID.fullmatch(key) or currency not in PRECISION or not (
+                    kind == "external" and re.fullmatch(r"[A-Za-z0-9:_-]{13,128}",dest)
+                    and not dest.startswith(("PiC","PCW_")) or
                     kind == "stars" and re.fullmatch(r"@[A-Za-z][A-Za-z0-9_]{4,31}",dest)
                     and re.fullmatch("[1-9][0-9]{0,6}",amount) or
                     kind in ("card","sbp") and re.fullmatch(r"[0-9]{1,12}(?:[.][0-9]{1,2})?",amount)
@@ -394,19 +413,22 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                     db.execute("BEGIN IMMEDIATE")
                     owned_wallet(db,actor,address)
                     check_active(db,actor)
-                    if required>balance_units(db,address)[currency]:
-                        raise RequestError(409,"Недостаточно средств.")
-                    if not db.execute("SELECT id FROM reviews WHERE address=? AND key=?",(address,key)).fetchone():
+                    prior = db.execute("SELECT * FROM reviews WHERE address=? AND key=?",(address,key)).fetchone()
+                    if prior:
+                        if any(prior[k] != body[k] for k in ("kind","currency","amount","destination")):
+                            raise RequestError(409, "Номер заявки уже использован.")
+                        review_id = prior["id"]
+                    else:
+                        if required>balance_units(db,address)[currency]:
+                            raise RequestError(409,"Недостаточно средств.")
                         if db.execute("SELECT count(*) FROM reviews WHERE address=? AND state<2",(address,)).fetchone()[0]>=5:
                             raise RequestError(409,"Уже есть пять открытых заявок.")
-                        db.execute("INSERT INTO reviews(address,kind,currency,amount,destination,key,created) VALUES(?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))",
+                        created = db.execute("INSERT INTO reviews(address,kind,currency,amount,destination,key,created) VALUES(?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))",
                                    (address,kind,currency,amount,dest,key))
-                return self.respond(200, {"ok":True})
+                        review_id = created.lastrowid
+                return self.respond(200, {"ok":True, "id":review_id})
             if self.command == "POST" and self.path in ("/api/swap", "/api/swap/preview"):
                 payload = self.read_json()
-                if self.path == "/api/swap":
-                    ledger.swap(actor, payload)
-                    time.sleep(5)
                 return self.respond(200, ledger.swap(actor, payload, self.path == "/api/swap"))
             if self.path not in {"/api/wallets", "/api/transfers", "/api/transfers/preview"} and not overview:
                 raise RequestError(404, "Страница не найдена.")
@@ -432,6 +454,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                     preview = ledger.preview(account_id, body.get("source"), body.get("recipient"),
                                              body.get("currency"), body.get("amount"))
                 except ExternalRecipient:
+                    if not trial and not demo:
+                        raise
                     dest = body["recipient"].strip()
                     with closing(wallets.connect()) as db, db:
                         db.execute("INSERT INTO external_attempts(address,currency,amount,masked) VALUES(?,?,?,?)",

@@ -511,3 +511,8 @@ html:has(#gem-view[open]) {overflow:hidden}
   #gem-trigger:active svg {transform:scale(.88) rotate(-8deg)}
   #gem-view[open] {animation:rise .28s var(--ease) both}
 }
+
+.review-draft {white-space:pre-line;overflow-wrap:anywhere;line-height:1.55;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.review-contact {background:transparent;color:var(--blue);font-size:13px;width:auto;min-height:36px;padding:4px 0;text-align:left}
+.review-stage.stage-3 {color:var(--danger)}
+.history-list strong,.admin-reviews summary,.admin-row small {overflow-wrap:anywhere;min-width:0}

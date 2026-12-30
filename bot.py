@@ -197,6 +197,10 @@ def handle(api, update, cfg):
             return
     if cmd in ("/start", "/wallet"):
         welcome(api, chat["id"], cfg)
+    elif cmd == "/balance" and cfg.get("wallets"):
+        api.call("sendMessage", {"chat_id": chat["id"],
+                 "text": "Открой кошелёк и введи PIN, чтобы посмотреть баланс.",
+                 "reply_markup": keyboard(cfg)})
     elif cmd == "/balance" and cfg.get("account_api"):
         from wallet_api import ServiceError
         try:

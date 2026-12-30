@@ -29,8 +29,12 @@ class UnavailableAccount:
 
 
 def build_service(env):
+    production = env.get("APP_ENV", "development").strip().lower() == "production"
+    source = env.get("RUNO_ACCOUNT_SOURCE", "ledger").strip().lower()
+    if production and source not in ("ledger", "https"):
+        raise ValueError("Invalid RUNO_ACCOUNT_SOURCE")
     try:
-        api = configured_api(env)
+        api = None if production and source == "ledger" else configured_api(env)
     except ValueError:
         if env.get("APP_ENV", "").strip().lower() != "production":
             raise
@@ -38,28 +42,33 @@ def build_service(env):
         api = UnavailableAccount()
     token = env["BOT_TOKEN"]
     admin = env.get("ADMIN_TG_ID") or env.get("ADMIN_IDS") or env.get("ADMIN_ID")
-    owner = int(admin or (0 if api else "861993183"))
+    owner = int(admin or (0 if production else "861993183"))
     if not 0 < owner < 2**52:
         raise ValueError("Invalid ADMIN_TG_ID")
     domain = (env.get("DOMAIN") or "bot-1798636335-5992-acyper.bothost.tech").strip()
-    if api and not env.get("DOMAIN", "").strip():
+    if production and not env.get("DOMAIN", "").strip():
         raise ValueError("Set DOMAIN for this bot")
     url = "https://" + domain.removeprefix("https://").rstrip("/") + "/"
     if not bot.valid_app(url):
         raise ValueError("Invalid DOMAIN")
     support = bot.SUPPORT_USERNAME
-    cfg = dict(token=token, test_owner=None if api else owner, admin_id=owner, support_username=support,
+    cfg = dict(token=token, test_owner=None if production else owner, admin_id=owner, support_username=support,
                mini_app_url=url, account_api=api)
-    logging.debug("Account service: %s", type(api).__name__ if api else "development")
+    logging.debug("Account service: %s", type(api).__name__ if api else "internal ledger")
     wallets = None
     if api is None:
         volume = Path(env.get("DATA_DIR", "/app/data"))
         if not volume.is_absolute():
             raise RuntimeError("DATA_DIR must be an absolute path")
         volume.mkdir(parents=True, exist_ok=True)
-        wallets = Wallets(volume / "runo-test.sqlite3")
-    handler = make_handler(wallets, token, trial=api is None, support=support,
-                           owner=owner, test_owner=None if api else owner, account_api=api)
+        path = volume / ("runo-live.sqlite3" if production else "runo-test.sqlite3")
+        if path.is_symlink():
+            raise RuntimeError("Unexpected wallet file link")
+        wallets = Wallets(path)
+        if production:
+            cfg["wallets"] = wallets
+    handler = make_handler(wallets, token, trial=not production, support=support,
+                           owner=owner, test_owner=None if production else owner, account_api=api)
     if wallets is not None:
         notifications.install(wallets)
     return cfg, handler, wallets

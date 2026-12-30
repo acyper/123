@@ -16,7 +16,7 @@ import bot
 from host import build_service
 from wallet_api import ServiceError, configured_api
 
-ENV = dict(APP_ENV="production", ADMIN_ID="123", DOMAIN="app.example",
+ENV = dict(APP_ENV="production", RUNO_ACCOUNT_SOURCE="https", ADMIN_ID="123", DOMAIN="app.example",
            API_BASE_URL="https://api.internal.example", BOT_TOKEN="fixture", API_TOKEN="fixture-api")
 BALANCE = dict(user_id=123, currency="USDT", available="150.00", locked="20.00", status="active")
 STAMP = "2026-12-30T12:00:00Z"

@@ -8,14 +8,14 @@
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css?v=runo4">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=runo6">
+  <link rel="stylesheet" href="/wallet.css?v=runo8">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=runo4"></script>
-  <script defer src="/controls.js?v=runo4"></script>
+  <script defer src="/language.js?v=runo8"></script>
+  <script defer src="/controls.js?v=runo8"></script>
   <script defer src="/preferences.js?v=runo4"></script>
   <link rel="stylesheet" href="/account.css?v=4">
   <script defer src="/account.js?v=4"></script>
-  <script defer src="/app.js?v=runo7"></script>
+  <script defer src="/app.js?v=runo8"></script>
   <script defer src="/crystal.js?v=runo6"></script>
 </head>
 <body>
@@ -73,12 +73,12 @@
           <label class="public-name" for="username">Публичное имя для переводов</label>
           <div class="handle-field">
             <span aria-hidden="true">@</span>
-            <input id="username" required minlength="5" maxlength="12" placeholder="username"
+            <input id="username" required minlength="6" maxlength="12" placeholder="username"
                    pattern="[A-Za-z][A-Za-z0-9_]{4,11}" autocomplete="off"
                    autocapitalize="off" spellcheck="false" aria-describedby="hint">
             <span id="handle-count" aria-hidden="true"></span>
           </div>
-          <p id="hint" class="creation-help">5–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
+          <p id="hint" class="creation-help">6–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
           <div class="private-title">
             <input id="custom-emoji" placeholder="＋" aria-label="Свой эмодзи" autocomplete="off" spellcheck="false">
             <label>Название<input id="wallet-label" autocomplete="off" maxlength="64"></label>
@@ -150,7 +150,7 @@
         </section>
         <section class="page-section" id="screen-exchange" aria-labelledby="exchange-title" hidden>
           <h2 id="exchange-title">Вывод</h2>
-          <p class="review-context">Здесь можно подать заявку на рассмотрение. Её статус не подтверждает зачисление.</p>
+          <p class="review-context">Заявку рассмотрит оператор. Для уточнения реквизитов отправь её номер в @RunoSup. Не сообщай PIN и коды подтверждения.</p>
           <section id="withdraw" hidden>
             <h3>USDT · TRC20</h3>
         <form id="request-form" hidden autocomplete="off">

@@ -356,10 +356,10 @@ function drawBalances() {
 
 const converting = new Map();
 function reviewStage(state){
-  return el("b",labelFor(["На рассмотрении","В работе","Завершено"],["Pending review","In progress","Completed"])[state],"review-stage stage-"+state);
+  return el("b",labelFor(["На рассмотрении","В обработке","Рассмотрено","Отклонено"],["Pending review","In progress","Reviewed","Rejected"])[state],"review-stage stage-"+state);
 }
 function reviewText(r){
-  return [r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
+  return [r.kind==="external"?labelFor("Внешний перевод","External transfer"):r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
     balancesHidden?"•••":formatAmount(r.amount)+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
 }
 function drawHistory() {
@@ -391,8 +391,10 @@ function drawHistory() {
     const row=el("li");
     const date=new Date(r.created.replace(" ","T")+"Z");
     row.dataset.time=date.getTime();
-    row.append(el("strong",reviewText(r)),reviewStage(r.state),el("span",
+    row.append(el("strong","#"+r.id+" · "+reviewText(r)),reviewStage(r.state),el("span",
       (r.state === 1 ? labelFor("Вывод обрабатывает оператор","An operator is processing your withdrawal") : labelFor("Заявка на вывод","Withdrawal request"))+" · "+date.toLocaleString(locale)));
+    if(r.state<2 && supportUrl)row.append(action(labelFor("Написать в @RunoSup","Contact @RunoSup"),
+      ()=>support(reviewDraft(r,active.username)),"review-contact"));
     items.push(row);
   }
   for(const attempt of data?.attempts||[]){
@@ -526,7 +528,7 @@ function receive() {
   if(productionUI)return showSheet(tr("Получить"),[el("p",labelFor("Адрес для пополнения недоступен.","Deposit address unavailable."),"muted"),action(tr("Поддержка"),()=>support())]);
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
-  const messages = el("p", tr(adminView ? "ID кошелька RunoWallet" : "Не отправляй на этот адрес средства из других сетей."), "muted small");
+  const messages = el("p", tr("Не отправляй на этот адрес средства из других сетей."), "muted small");
   const buttons = el("div", undefined, "sheet-actions");
   buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
@@ -554,7 +556,7 @@ function receive() {
         if (share.isConnected && sheet.open) telegram.shareMessage(prepared.id);
       } else {
         const text = encodeURIComponent("@"+user+"\n"+target);
-        const link = "https://t.me/share/url?url=https%3A%2F%2Ft.me%2FPiccoApp&text="+text;
+        const link = "https://t.me/share/url?url=https%3A%2F%2Ft.me%2FRunoApp&text="+text;
         if (telegram?.openTelegramLink) telegram.openTelegramLink(link);
         else window.open(link,"_blank","noopener");
       }
@@ -564,12 +566,52 @@ function receive() {
   });
   buttons.classList.add("receive-actions");
   buttons.append(share);
-  showSheet(tr("Получить"), [name, placeholder, address, messages, buttons]);
+  const deposit=action(labelFor("Пополнение через @RunoSup","Top up via @RunoSup"),
+    ()=>support("Хочу пополнить кошелёк RunoWallet @"+user+"\n"+target));
+  showSheet(tr("Получить"), [name, placeholder, address, messages, buttons, deposit]);
   qrLibrary("qrcode").then(()=>{
     if (placeholder.isConnected) placeholder.replaceWith(walletQR(target));
   }).catch(error=>recovery(placeholder,error.message,receive));
 }
 
+
+function reviewDraft(r,user){
+  const amount=r.amount+(r.kind==="stars"?" Stars":" "+r.currency);
+  const title={external:"Внешний перевод",stars:"Telegram Stars",card:"Вывод на карту",sbp:"Вывод по СБП"}[r.kind];
+  return ["RunoWallet · Заявка №"+r.id,"Кошелёк @"+user,title+" · "+amount,r.destination].join("\n");
+}
+
+function reviewSaved(r,user){
+  const draft=reviewDraft(r,user);
+  showSheet(labelFor("Заявка №","Request #")+r.id,[
+    el("p",labelFor("Заявка на вывод принята. Вывод обрабатывает оператор","Request received for operator review.")),
+    el("p",draft,"review-draft"),
+    el("small",labelFor("Средства не списаны. Отправь подготовленное сообщение в поддержку самостоятельно.","No debit yet. Send the prepared message to support yourself."),"muted"),
+    action(labelFor("Написать в @RunoSup","Contact @RunoSup"),()=>support(draft),"primary"),
+    action(labelFor("Открыть историю","Open history"),()=>{sheet.close();showScreen("history");})
+  ]);
+}
+
+function externalRequest(fields){
+  const user=active.username;
+  const body={source:fields.source,kind:"external",currency:fields.currency,amount:fields.amount,
+    destination:fields.recipient,key:crypto.randomUUID()};
+  const status=el("p","","notice");
+  const save=action(labelFor("Оставить заявку","Request review"),async()=>{
+    if(save.disabled)return;
+    save.disabled=true;
+    try{
+      const {id}=await request("/api/reviews",body);
+      loadOverview(true);
+      if(save.isConnected && sheet.open)reviewSaved({...body,id},user);
+    }catch(error){announce(status,error.message,true);save.disabled=false;}
+  },"primary");
+  showSheet(labelFor("Внешний перевод","External transfer"),[
+    el("strong",body.amount+" "+body.currency),el("code",body.destination,"review-draft"),
+    el("p",labelFor("Уточни сеть и адрес с оператором. Заявка не отправляет средства автоматически.","Confirm the network and address with support. No automatic transfer."),"muted"),
+    status,save,action(tr("Изменить"),()=>transferForm(fields.recipient,fields))
+  ]);
+}
 
 function externalWithdrawal() {
   const panel=el("div",undefined,"sheet-list");
@@ -584,7 +626,11 @@ function externalWithdrawal() {
 
 function transferForm(recipient = "", draft) {
   const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
-  if (adminView) form.querySelector(".recipient-label").textContent = tr("Получатель");
+  form.querySelector(".recipient-label").textContent = labelFor("Имя в RunoWallet или адрес","RunoWallet name or address");
+  form.elements.recipient.maxLength=128;
+  form.querySelector("button").before(el("small",labelFor(
+    "По имени или внутреннему адресу — перевод между кошельками. Для внешнего адреса можно создать заявку оператору.",
+    "Use a wallet name or internal address to transfer. External addresses require operator review."),"muted"));
   form.elements.recipient.value = recipient;
   form.elements.amount.pattern="[0-9]+([.,][0-9]{1,2})?";
   form.elements.currency.replaceChildren(...Object.keys(tokens).map((currency) => new Option(currency, currency)));
@@ -619,7 +665,7 @@ function transferForm(recipient = "", draft) {
       // Run the real preview and the minimum transition in parallel, including errors.
       const [result]=await Promise.allSettled([
         request("/api/transfers/preview",fields),
-        new Promise(resolve=>setTimeout(resolve,3000))
+        new Promise(resolve=>setTimeout(resolve,350))
       ]);
       if (!current()) return;
       if (result.status==="rejected") throw result.reason;
@@ -627,8 +673,7 @@ function transferForm(recipient = "", draft) {
     } catch (error) {
       if(!current())return;
       if(error.code==="external_recipient"){
-        loadOverview(true);
-        externalWithdrawal();
+        externalRequest(fields);
         return;
       }
       announce(status, error.message, true);
@@ -1057,7 +1102,7 @@ async function start() {
       return;
     }
     $("#balance-note").hidden = !(mode.demo || mode.trial);
-    $("#balance-note").textContent = labelFor("Без реальных средств", "No real funds");
+    $("#balance-note").textContent = mode.demo || mode.trial ? labelFor("Без реальных средств", "No real funds") : "";
     if (!mode.demo && !walletSession) {
       const pinState = await request("/api/pin");
       announce(notice,"");
@@ -1067,6 +1112,16 @@ async function start() {
     $("#change-pin").hidden = mode.demo;
     updatePrices();
     supportUrl = mode.support_url || "";
+    if (!mode.demo && !mode.trial && !$("#external-request")) {
+      const external=action("",()=>transferForm(),"payout");
+      external.id="external-request";
+      const label=el("span",labelFor("На внешний кошелёк","External wallet"));
+      label.append(el("small",labelFor("Заявка оператору","Operator review")));
+      const icon=el("b");
+      icon.append(el("span","","icon i-arrow-up-right"));
+      external.append(icon,label,el("span","›"));
+      $("#payouts").prepend(external);
+    }
     wallets = await request("/api/wallets");
     const access = request("/api/access").then(({ admin }) => {
       setAdminView(mode.demo === false && admin === true);
@@ -1391,21 +1446,18 @@ function payoutSheet(kind,title){
   hint.className="review-hint";
   hint.setAttribute("role","status");
   let count=0n;
-  let summary="";
   const key=crypto.randomUUID();
   const submit=action(t("Оставить заявку","Request review"),async()=>{
     if(!calculate()) return;
-    const draft=t("Заявка на вывод:","Withdrawal request:")+"\n\n"+summary;
+    const user=active.username;
     submit.disabled=true;
     try{
-      await request("/api/reviews",{source:active.address,kind,currency:asset.select.value,
+      const body={source:active.address,kind,currency:asset.select.value,
         amount:stars?String(count):amount.value.trim().replace(",","."),
-        destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key});
+        destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key};
+      const {id}=await request("/api/reviews",body);
       loadOverview(true);
-      if(box.isConnected && sheet.open)showSheet(t("Заявка отправлена","Request submitted"),[
-        el("p",t("Заявка сохранена в истории. Списание отображается отдельной операцией.","Request saved in History. Debits appear as separate transactions.")),
-        action(t("Открыть историю","Open history"),()=>{sheet.close();showScreen("history");},"primary"),
-        action(tr("Поддержка"),()=>support(draft))]);
+      if(box.isConnected && sheet.open)reviewSaved({...body,id},user);
     }catch(e){announce(hint,e.message,true);submit.disabled=false;}
   },"primary");
   function calculate(){
@@ -1437,8 +1489,6 @@ function payoutSheet(kind,title){
       const price=code==="RUB"?1n:fixed(quote(code).price,18);
       const rubPrice=code==="RUB"?1n:fixed(quote("RUB").price,18);
       count=budget*price/(6500n*rubPrice)*50n;
-      summary="Telegram Stars — "+displayEstimate(Number(count)*1.3)+" ₽\n\n"+
-        t("К получению","To receive")+" "+count.toLocaleString(locale)+" Stars";
       const spent=(count*130n*rubPrice+price-1n)/price;
       const units=c=>displayEstimate(Number(c)/100)+" "+code;
       cost.textContent=t("Потребуется ≈ ","Required ≈ ")+units(spent);
@@ -1450,9 +1500,6 @@ function payoutSheet(kind,title){
       }
     }else{
       const rub=n*rate;
-      summary=title+" — "+displayEstimate(rub)+" ₽\n"+
-        t("Комиссия","Fee")+" "+displayEstimate(rub*.02)+" ₽\n\n"+
-        t("К получению","To receive")+" ≈ "+displayEstimate(rub*.98)+" ₽";
       cost.textContent=payLabel+displayEstimate(n)+" "+code;
       receive.textContent=netLabel+"≈ "+displayEstimate(rub*.98)+" ₽";
       fee.textContent=t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
@@ -1480,7 +1527,7 @@ function payoutSheet(kind,title){
       row.append(logo,el("span",id?name:t("Другой","Other")),choice);
       banks.append(row);
     }
-    if(!productionUI)box.append(testPhoneField());
+    if(!$("#balance-note").hidden)box.append(testPhoneField());
     box.append(banks);
   }
   if(kind==="card"){

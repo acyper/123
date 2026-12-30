@@ -106,7 +106,7 @@ def owned_wallet(db, account_id, address):
 
 
 def resolve_recipient(db, source, recipient):
-    if not isinstance(recipient, str) or not 1 <= len(recipient.strip()) <= 80:
+    if not isinstance(recipient, str) or not 1 <= len(recipient.strip()) <= 128:
         raise LedgerError(400, "Укажи имя или внутренний адрес получателя.")
     recipient = recipient.strip()
     if len(recipient) > 12 and not recipient.startswith(("@", "PiC")):
