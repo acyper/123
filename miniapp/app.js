@@ -1022,7 +1022,8 @@ async function start() {
   announce(notice, tr("Загружаем кошельки…"));
   try {
     const mode = await request("/api/mode");
-    $("#balance-note").hidden = !mode.demo;
+    $("#balance-note").hidden = !(mode.demo || mode.trial);
+    $("#balance-note").textContent = labelFor("Без реальных средств", "No real funds");
     if (!mode.demo && !walletSession) {
       const pinState = await request("/api/pin");
       announce(notice,"");

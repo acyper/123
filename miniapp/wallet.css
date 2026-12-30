@@ -468,3 +468,25 @@ button {letter-spacing:inherit}
 
 
 .shell:has(#pin-panel:not([hidden])) .masthead .brand {visibility:hidden}
+
+#gem-trigger {display:grid;place-items:center;width:44px;height:44px;margin:-6px -6px -6px -7px;padding:0;border:0;background:transparent;cursor:pointer}
+html:has(#gem-view[open]) {overflow:hidden}
+#gem-view {
+  position:fixed;inset:0;margin:auto;padding:0;overflow:auto;width:min(92vw,428px);
+  max-height:94dvh;border:1px solid #283951;border-radius:26px;
+  background:radial-gradient(ellipse at 50% 43%,#112c52 0%,#091424 53%,#080f1c);
+  color:#f1f7ff;box-shadow:0 24px 80px #0009;
+}
+#gem-view::backdrop {background:#030811ce;backdrop-filter:blur(10px)}
+#gem-view header,#gem-view footer {display:flex;align-items:center;justify-content:space-between;padding:15px 18px;gap:8px}
+#gem-title {font:inherit;font-weight:720;letter-spacing:-.04em;margin:0}
+#gem-title span {font-weight:500;color:#a8c5ef}
+#gem-view canvas {width:100%;height:min(84vw,48dvh,385px);display:block;touch-action:none;cursor:grab}
+#gem-view canvas:active {cursor:grabbing}
+#gem-view footer {color:#b4c8e3;font-size:clamp(12px,3.55vw,13px);border-top:1px solid #bfdfff12;padding:9px 14px}
+#gem-reset {background:transparent;color:#9ad9ff;font:inherit;font-weight:600;min-height:42px;padding:6px;border:0;cursor:pointer}
+@media(prefers-reduced-motion:no-preference) {
+  #gem-trigger svg {transition:transform .28s var(--ease)}
+  #gem-trigger:active svg {transform:scale(.88) rotate(-8deg)}
+  #gem-view[open] {animation:rise .28s var(--ease) both}
+}

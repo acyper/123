@@ -113,17 +113,25 @@ class Telegram:
 SUPPORT_USERNAME = "RunoSup"
 
 
-def keyboard(cfg):
-    app = cfg.get("mini_app_url", "")
-    support = cfg.get("support_username") or SUPPORT_USERNAME
+def launch_button(app):
     open_button = {"text": "Открыть RunoWallet"}
-    support_button = {"text": "Поддержка"}
-    if cfg.get("main_app"):
+    if app == APP_LINK:
         open_button["url"] = APP_LINK
-    elif app:
+    elif app and valid_app(app):
         open_button["web_app"] = {"url": app}
     else:
         open_button["callback_data"] = "app_pending"
+    return open_button
+
+
+def launch_url(cfg):
+    return cfg.get("mini_app_url") or (APP_LINK if cfg.get("main_app") else "")
+
+
+def keyboard(cfg):
+    support = cfg.get("support_username") or SUPPORT_USERNAME
+    open_button = launch_button(launch_url(cfg))
+    support_button = {"text": "Поддержка"}
     support_button["url"] = f"https://t.me/{support}"
     return {"inline_keyboard": [[open_button], [support_button]]}
 
@@ -195,7 +203,7 @@ def handle(api, update, cfg):
 
 
 def sync_menu(api, cfg):
-    url = APP_LINK if cfg.get("main_app") else cfg.get("mini_app_url", "")
+    url = launch_url(cfg)
     current = api.call("getChatMenuButton")
     if url:
         if not valid_app(url):
@@ -217,7 +225,7 @@ def run(cfg):
     webhook = api.call("getWebhookInfo")
     if webhook.get("url"):
         raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
-    cfg["main_app"] = True
+    cfg["main_app"] = bool(me.get("has_main_web_app"))
     try:
         sync_menu(api, cfg)
         check_at = time.monotonic() + 300
@@ -236,7 +244,6 @@ def run(cfg):
         try:
             if time.monotonic() >= check_at:
                 check_at = time.monotonic() + 300
-                cfg["main_app"] = True
                 sync_menu(api, cfg)
             updates = api.call("getUpdates", params)
         except APIError as exc:

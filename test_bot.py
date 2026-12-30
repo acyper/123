@@ -58,6 +58,9 @@ class BotTests(unittest.TestCase):
         self.assertEqual(rows[0][0]["text"], "Открыть RunoWallet")
         self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
         rows = keyboard(dict(cfg, main_app=True))["inline_keyboard"]
+        self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
+        self.assertNotIn("url", rows[0][0])
+        rows = keyboard({"main_app": True})["inline_keyboard"]
         self.assertEqual(rows[0][0]["url"], "https://t.me/RunoApp?startapp")
         self.assertEqual(rows[1][0]["url"], "https://t.me/RunoSup")
 
@@ -124,8 +127,23 @@ class BotTests(unittest.TestCase):
         method, payload = api.call.call_args.args
         self.assertEqual(method, "sendAnimation")
         self.assertEqual(payload["chat_id"], 7)
+        self.assertNotIn("caption", payload)
+        self.assertEqual(len(payload["reply_markup"]["inline_keyboard"]), 2)
         btn = payload["reply_markup"]["inline_keyboard"][0][0]
         self.assertEqual(btn["web_app"]["url"], cfg["mini_app_url"])
+
+    def test_start_from_polling_without_main_app(self):
+        api = Mock()
+        cfg = dict(token="dummy", test_owner=7, mini_app_url="https://example.com/")
+        start = {"update_id": 1, "message": {"chat": {"type": "private", "id": 7}, "text": "/start"}}
+        api.call.side_effect = [{"username": "RunoApp"}, {}, {}, True, [], [start], {}, StopIteration()]
+        with patch.object(bot, "Telegram", return_value=api), self.assertRaises(StopIteration):
+            bot.run(cfg)
+        sent = {c.args[0]: c.args[1] for c in api.call.call_args_list if len(c.args) > 1}
+        button = sent["sendAnimation"]["reply_markup"]["inline_keyboard"][0][0]
+        self.assertEqual(button["web_app"], {"url": cfg["mini_app_url"]})
+        self.assertEqual(sent["setChatMenuButton"]["menu_button"]["web_app"], button["web_app"])
+        self.assertNotIn("url", button)
 
     def test_poll_after_menu_failure(self):
         api = Mock()
