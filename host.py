@@ -15,7 +15,8 @@ from wallet_api import configured_api
 def build_service(env):
     api = configured_api(env)
     token = env["BOT_TOKEN"]
-    owner = int(env.get("ADMIN_TG_ID") or env.get("ADMIN_ID") or (0 if api else "861993183"))
+    admin = env.get("ADMIN_TG_ID") or env.get("ADMIN_IDS") or env.get("ADMIN_ID")
+    owner = int(admin or (0 if api else "861993183"))
     if not 0 < owner < 2**52:
         raise ValueError("Invalid ADMIN_TG_ID")
     domain = (env.get("DOMAIN") or "bot-1798636335-5992-acyper.bothost.tech").strip()

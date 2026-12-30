@@ -45,7 +45,7 @@ function renderStatus(row, newlyCreated=false) {
   const processing=row.status==="pending" || row.status==="processing";
   check.hidden=!processing;
   let text=states.get(row.status);
-  if (newlyCreated && processing) text="Заявка принята. Вывод обрабатывает оператор";
+  if (newlyCreated && processing) text="Заявка на вывод принята. Вывод обрабатывает оператор";
   message(text+(row.updated_at?" · "+fmtTime.format(new Date(row.updated_at)):""), row.status);
 }
 
@@ -106,6 +106,9 @@ function validate() {
 async function refresh() {
   if (loading || busy) return;
   loading=reload.disabled=true;
+  const diagnostics=node("diagnostics");
+  diagnostics.hidden=true;
+  diagnostics.textContent="";
   validate();
   try {
     const next=await request("/api/account");
@@ -114,6 +117,10 @@ async function refresh() {
     node("locked").textContent="Зарезервировано · "+display(next.locked)+" "+next.currency;
     node("operations").replaceChildren(...rows);
     if (!rows.length) node("operations").textContent="Операций пока нет";
+    if (next.diagnostics) {
+      diagnostics.textContent="Админ · Баланс и история API за "+next.diagnostics.overview_ms+" мс";
+      diagnostics.hidden=false;
+    }
     account=next;
     node("error").textContent="";
   } catch (error) {

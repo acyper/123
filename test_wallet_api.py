@@ -70,6 +70,16 @@ class AccountTests(unittest.TestCase):
             self.assertIsNone(cfg["account_api"])
             self.assertEqual(db.path, Path(data) / "runo-test.sqlite3")
 
+    def test_single_admin_configuration(self):
+        for settings, expected in (({"ADMIN_IDS": "456"}, 456),
+                                   ({"ADMIN_TG_ID": "789", "ADMIN_IDS": "456"}, 789)):
+            cfg, _, db = build_service(dict(ENV, **settings))
+            self.assertEqual(cfg["admin_id"], expected)
+            self.assertIsNone(cfg["test_owner"])
+            self.assertIsNone(db)
+        with self.assertRaises(ValueError):
+            build_service(dict(ENV, ADMIN_IDS="123,456"))
+
     def test_host_injected_settings_do_not_activate_api(self):
         for settings in (dict(API_TOKEN="platform"), dict(API_BASE_URL="non-wallet"),
                          dict(API_TOKEN="platform", API_BASE_URL="non-wallet"),
@@ -171,9 +181,12 @@ class AccountTests(unittest.TestCase):
                     self.assertEqual(status, 200)
                     self.assertNotIn(b"fixture-api", payload)
                     self.assertEqual(json.loads(payload)["available"], "150.00")
+                    self.assertGreaterEqual(json.loads(payload)["diagnostics"]["overview_ms"], 0)
                 self.assertIsNone(cfg["test_owner"])
                 with patch.object(api, "_send", side_effect=[dict(BALANCE, user_id=456), dict(items=[])]) as send:
-                    self.assertEqual(get("/api/account", signature(456))[0], 200)
+                    status, payload = get("/api/account", signature(456))
+                    self.assertEqual(status, 200)
+                    self.assertNotIn("diagnostics", json.loads(payload))
                     self.assertEqual([c.args[0] for c in send.call_args_list],
                                      ["/v1/wallet/balance?user_id=456", "/v1/wallet/transactions?user_id=456"])
                 with patch.object(api, "_send", return_value=BALANCE):

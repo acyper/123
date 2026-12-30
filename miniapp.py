@@ -270,7 +270,11 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             if account_api is not None:
                 actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
                 if self.command == "GET" and self.path == "/api/account":
-                    return self.respond(200, account_api.overview(actor))
+                    started = time.monotonic()
+                    account = account_api.overview(actor)
+                    if actor == owner:
+                        account["diagnostics"] = {"overview_ms": round((time.monotonic() - started) * 1000)}
+                    return self.respond(200, account)
                 if self.command == "POST" and self.path == "/api/withdrawals":
                     key = self.headers.get("Idempotency-Key")
                     return self.respond(200, account_api.create(actor, self.read_json(), key))
