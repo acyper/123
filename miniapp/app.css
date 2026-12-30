@@ -667,6 +667,11 @@ main:has(#pin-panel:not([hidden])) { padding-bottom:12px; }
 .asset-chip select option {background:#121e2c}
 .asset-chip>span>* {display:block;width:25px;height:25px}
 .asset-chip:focus-within {box-shadow:0 0 0 2px #70ceff}
+.swap-done {color:#58e5a1}
+.sheet-list .review-hint[data-error="true"] {color:#ff737f;font-weight:600}
+.sheet-list select.bank-list {padding:5px;height:120px;overflow-y:auto}
+.bank-list option {padding:9px 12px;border-radius:8px}
+.bank-list option:checked {background:linear-gradient(#214565,#214565);color:#eaf7ff}
 .sheet-list .notice:empty {display:none}
 .estimate { background:#14263a; color:#ace4ff; padding:16px; border-radius:15px; overflow-wrap:anywhere }
 .draft:not([hidden]) { display:grid;place-items:center;text-align:center;text-decoration:none }

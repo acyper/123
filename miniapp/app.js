@@ -292,7 +292,9 @@ function drawHistory() {
     const row = el("li");
     const detail = action("",()=>transactionDetail(operation), "history-detail");
     const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : operation.swap?labelFor("Завершено","Completed"):"";
-    detail.append(title, el("span", [state,description,date].filter(Boolean).join(" · ")));
+    const meta=el("span",[description,date].join(" · "));
+    if(state)meta.prepend(el("b",state,operation.swap?"swap-done":"")," · ");
+    detail.append(title,meta);
     row.append(detail);
     return row;
   });
@@ -1030,7 +1032,7 @@ function displayEstimate(n) {
 function swapSheet() {
   const t = labelFor;
   const pay = assetPicker(t("Отдаёте","You pay"),"GRAM");
-  const get = assetPicker(t("Получаете","You receive"),"RUB");
+  const get = assetPicker(t("Получаете","You receive"),"USDT");
   const amount = el("input");
   amount.inputMode = "decimal";
   amount.placeholder = "0.00";
@@ -1104,7 +1106,7 @@ function swapSheet() {
   },"primary");
   box.oninput=reset;
   box.refreshRates=()=>{if(!pending && !submit.disabled) reset();};
-  box.append(pay.row,amount,info,reverse,get.row,output,el("small",t("Внутренний обмен · комиссия 0,5% с округлением вверх","Internal swap · 0.5% fee rounded up")),status,submit);
+  box.append(pay.row,amount,info,reverse,get.row,output,el("small",t("Внутренний обмен · комиссия 0,5%","Internal swap · 0.5% fee")),status,submit);
   reset();
   showSheet(tr("Обмен"),[box]);
 }
@@ -1114,11 +1116,13 @@ function payoutSheet(kind,title){
   const box=el("div",undefined,"sheet-list");
   const asset=assetPicker(t("Средства","Source asset"),"GRAM");
   const amount=el("input"), recipient=el("input"), region=el("select");
-  const field=el("label",stars?t("Количество звёзд","Number of Stars"):tr("Сумма"));
-  amount.inputMode=stars?"numeric":"decimal";
-  amount.placeholder=stars?"100":"0.00";
+  const field=el("label",stars?t("Бюджет","Budget"):tr("Сумма"));
+  amount.inputMode="decimal";
+  amount.placeholder="0.00";
   field.append(amount);
   if(kind==="sbp"){
+    region.size=3;
+    region.className="bank-list";
     region.append(...["Сбер","Т-Банк","ВТБ","Альфа-Банк","Другой"].map(v=>new Option(v,v)));
   }
   if(kind==="card"){
@@ -1128,22 +1132,21 @@ function payoutSheet(kind,title){
   if(stars){
     recipient.placeholder="@username";
     recipient.maxLength=33;
-    box.append(recipient);
   }
   const cost=el("output","","estimate");
   const receive=el("output","","estimate");
   const fee=el("small"), hint=el("small");
-  const profile=el("a",t("Открыть профиль для проверки","Open profile to verify"));
-  profile.target="_blank";
-  profile.rel="noopener noreferrer";
-  const note=t("Предварительный расчёт. Выплаты не подключены. Средства не списываются.","Estimate only. Payouts are offline. No funds are debited.");
+  hint.className="review-hint";
+  hint.setAttribute("role","status");
+  let count=0n;
+  const note=t("Заявка на рассмотрение без списания. Выплаты пока недоступны.","Review only. No debit or payout.");
   const key=crypto.randomUUID();
   const submit=action(t("Оставить заявку","Request review"),async()=>{
     if(!calculate()) return;
     submit.disabled=true;
     try{
       await request("/api/reviews",{source:active.address,kind,currency:asset.select.value,
-        amount:amount.value.trim().replace(",","."),
+        amount:stars?String(count):amount.value.trim().replace(",","."),
         destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key});
       loadOverview(true);
       if(box.isConnected && sheet.open)showSheet(t("Заявка отправлена","Request submitted"),[
@@ -1158,29 +1161,45 @@ function payoutSheet(kind,title){
     const rate=code==="RUB"?1:Number(quote(code)?.price)/Number(quote("RUB")?.price);
     const user=recipient.value.trim().replace(/^@/,"");
     const valid=/^[a-zA-Z][a-zA-Z0-9_]{4,31}$/.test(user);
-    profile.hidden=!stars||!valid;
-    if(valid) profile.href="https://t.me/"+user;
-    else profile.removeAttribute("href");
-    hint.textContent=stars?(valid?t("Проверьте получателя вручную. Проверен только формат.","Verify manually. Only syntax is checked."):t("Введите @username","Enter @username")):"";
+    hint.textContent=stars&&!valid?t("Введите @username","Enter @username"):"";
     const payLabel=t("Вы платите · ","You pay · ");
     const netLabel=t("Вы получаете · ","You receive · ");
     cost.textContent=payLabel+"— "+code;
     receive.textContent=netLabel+"— "+(stars?"Stars":"₽");
     fee.textContent=stars?"1 Star = 1,30 ₽":t("Комиссия 2%","Fee 2%");
     if(!raw)return false;
-    if(!(stars?/^[1-9][0-9]{0,6}$/:/^[0-9]{1,12}([.][0-9]{1,2})?$/).test(raw)||Number(raw)<=0){
-      fee.textContent=stars?t("Введите целое число звёзд","Enter whole Stars"):t("Введите сумму больше нуля, до двух знаков после запятой","Enter a positive amount with up to two decimals");
+    if(!/^[0-9]{1,12}([.][0-9]{1,2})?$/.test(raw)||Number(raw)<=0){
+      fee.textContent=t("Введите сумму больше нуля, до двух знаков после запятой","Enter a positive amount with up to two decimals");
       return false;
     }
     const n=Number(raw);
     if(!Number.isFinite(rate)||rate<=0){fee.textContent=tr("Нет курса");return false;}
-    const rub=stars?n*1.3:n*rate;
-    cost.textContent=payLabel+(stars?"≈ ":"")+displayEstimate(stars?rub/rate:n)+" "+code;
-    receive.textContent=netLabel+(stars?displayEstimate(n)+" Stars":"≈ "+displayEstimate(rub*.98)+" ₽");
-    fee.textContent=stars?"1 Star = 1,30 ₽ · "+displayEstimate(rub)+" ₽":
-      t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
-    submit.disabled=stars&&!valid;
-    if(stars?rub/rate>Number(data?.balances[code]):overBalance(code,raw)){
+    if(stars){
+      const fixed=(v,digits)=>{
+        const [whole,part=""]=String(v).split(".");
+        return BigInt(whole+part.padEnd(digits,"0").slice(0,digits));
+      };
+      const budget=fixed(raw,2);
+      const price=code==="RUB"?1n:fixed(quote(code).price,18);
+      const rubPrice=code==="RUB"?1n:fixed(quote("RUB").price,18);
+      count=budget*price/(6500n*rubPrice)*50n;
+      const spent=(count*130n*rubPrice+price-1n)/price;
+      const units=c=>displayEstimate(Number(c)/100)+" "+code;
+      cost.textContent=t("Потребуется ≈ ","Required ≈ ")+units(spent);
+      receive.textContent=netLabel+count.toLocaleString(locale)+" Stars";
+      fee.textContent=t("Останется ≈ ","Unspent ≈ ")+units(budget-spent)+" · 50 Stars = 65 ₽";
+      if(!count || count>9999999n){
+        announce(hint,!count?t("Минимум 50 Stars","Minimum 50 Stars"):t("Уменьшите сумму","Reduce the amount"),true);
+        return false;
+      }
+    }else{
+      const rub=n*rate;
+      cost.textContent=payLabel+displayEstimate(n)+" "+code;
+      receive.textContent=netLabel+"≈ "+displayEstimate(rub*.98)+" ₽";
+      fee.textContent=t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
+    }
+    submit.disabled=stars&&!valid || kind==="sbp"&&!region.value;
+    if(overBalance(code,raw)){
       announce(hint,tr("Недостаточно средств."),true);
       submit.disabled=true;
     }
@@ -1188,7 +1207,8 @@ function payoutSheet(kind,title){
   }
   box.oninput=calculate;
   box.refreshRates=calculate;
-  box.append(asset.row,field,cost,receive,fee,hint,profile);
+  box.append(asset.row,field,cost,receive,fee,hint);
+  if(stars)box.append(recipient);
   if(!stars){
     const destination=el("label",kind==="card"?t("Регион","Region"):t("Банк получателя","Receiving bank"));
     destination.append(region);

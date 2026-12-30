@@ -318,6 +318,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                     and dest in (("UA","BY","EU") if kind=="card" else ("Сбер","Т-Банк","ВТБ","Альфа-Банк","Другой"))):
                     raise RequestError(400, "Проверь заявку.")
                 if kind=="stars":
+                    if int(amount)%50:
+                        raise RequestError(400,"Количество Stars должно быть кратно 50.")
                     from fractions import Fraction
                     rate = Fraction(1)
                     if currency!="RUB":
