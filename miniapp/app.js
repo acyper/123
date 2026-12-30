@@ -133,7 +133,6 @@ function showScreen(name) {
 
 const fiatCodes = new Set(["RUB","UAH"]);
 const prices = {};
-const fiatHistory = {};
 let fetchingPrices = false;
 let pricesReady = false;
 
@@ -148,24 +147,7 @@ function mergeQuotes(batch){
     const value=batch?.[code];
     if(!validQuote(value) || (validQuote(prices[code]) && prices[code].time>value.time))continue;
     prices[code]=value;
-    if(!fiatCodes.has(code))continue;
-    const points=fiatHistory[code];
-    if(points.length && points.at(-1)[0]>=value.time)continue;
-    if(points.length>1 && points.at(-1)[0]-points.at(-2)[0]<300)points.pop();
-    points.push([value.time,value.price]);
-    fiatHistory[code]=points.filter(([t])=>t>value.time-86400).slice(-290);
-    remember("fx."+code,JSON.stringify(fiatHistory[code]));
   }
-}
-
-for(const code of fiatCodes){
-  fiatHistory[code]=[];
-  try{
-    const rows=JSON.parse(preference("fx."+code,"[]"));
-    fiatHistory[code]=rows.filter(r=>Array.isArray(r) && Number.isFinite(r[0]) &&
-      r[0]>Date.now()/1000-86400 && r[0]<=Date.now()/1000 &&
-      typeof r[1]==="string" && /^\d{1,13}(?:\.\d{1,18})?$/.test(r[1]) && Number(r[1])>0).slice(-290);
-  }catch{}
 }
 try{mergeQuotes(JSON.parse(preference("quotes","{}")));}catch{}
 
@@ -237,6 +219,46 @@ function assetLogo(currency) {
   return Object.assign(el("img",undefined,"token-logo"),{alt:"",src:"/tokens/"+currency+".png?v=2"});
 }
 
+function fiatPrice(code){
+  const rate=quote(code);
+  if(!rate)return pricesReady?tr("Нет курса"):"…";
+  return "1 USD = "+rateNumber(1/Number(rate.price))+" "+(code==="RUB"?"₽":"₴");
+}
+
+function fiatSheet(code){
+  const box=el("section",undefined,"fx-panel");
+  const head=el("div",undefined,"fx-heading");
+  const rate=el("strong"), stamp=el("small");
+  head.append(assetLogo(code),rate);
+  const input=Object.assign(el("input"),{value:"1",inputMode:"decimal",maxLength:14,autocomplete:"off"});
+  const output=el("output"), from=el("span"), to=el("span");
+  const source=el("label"), target=el("div");
+  let reverse=false;
+  const flip=action("",()=>{reverse=!reverse;render();},"fx-flip");
+  flip.setAttribute("aria-label",labelFor("Поменять валюты местами","Reverse currencies"));
+  flip.append(glyph("swap"));
+  source.append(from,input);
+  target.append(to,output);
+  const retry=action(tr("Обновить"),()=>updatePrices());
+  function render(){
+    const q=quote(code);
+    rate.textContent=fiatPrice(code);
+    stamp.textContent=q?q.source+" · "+new Date(q.time*1000).toLocaleString(locale,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):tr("Нет курса");
+    from.textContent=reverse?code:"USD";
+    to.textContent=reverse?"USD":code;
+    input.setAttribute("aria-label",tr("Сумма")+" · "+from.textContent);
+    const raw=input.value.trim().replace(",",".");
+    const ok=/^\d{1,11}(?:\.\d{0,6})?$/.test(raw);
+    input.setAttribute("aria-invalid",String(!!raw&&!ok));
+    output.textContent=q&&ok?rateNumber(Number(raw)*(reverse?Number(q.price):1/Number(q.price))):"—";
+    retry.hidden=!!q;
+  }
+  input.oninput=box.refreshRates=render;
+  box.append(head,stamp,source,flip,target,retry);
+  render();
+  showSheet(tokens[code],[box]);
+}
+
 function showRates() {
   const list = el("div", undefined, "sheet-list");
   list.refreshRates=()=>{
@@ -245,15 +267,16 @@ function showRates() {
       const rate = quote(code);
       const item = action("",()=>marketSheet(code,data?.balances[code],assetLogo(code)),"rate-row");
       const label = el("span",code);
+      if(!fiatCodes.has(code))label.classList.add("rate-crypto");
       label.append(el("small",tokens[code]));
-      const value = el("span",unitPrice(code));
+      const value = el("span",fiatCodes.has(code)?fiatPrice(code):unitPrice(code));
       if (rate) value.append(el("small",rate.source+" · "+new Date(rate.time*1000).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})));
       item.append(assetLogo(code),label,value);
       list.append(item);
     }
   };
   list.refreshRates();
-  showSheet(tr("Курсы в USD"),[list]);
+  showSheet(tr("Курсы валют"),[list]);
 }
 
 // Only fetch history for visible rows. Reuse it across redraws and avoid
@@ -288,10 +311,6 @@ function refreshPreviews(){
   if(document.hidden)return;
   for(const target of visibleCharts){
     const code=target.dataset.asset;
-    if(fiatCodes.has(code)){
-      const graph=pricePath(fiatHistory[code]);
-      previews.set(code,{graph,expires:Date.now()+30000});
-    }
     const entry=previews.get(code);
     if(entry?.loading)continue;
     if(entry?.expires>Date.now()){
@@ -326,7 +345,11 @@ function tokenRow(currency, amount) {
   const icon = assetLogo(currency);
   icon.setAttribute("aria-hidden", "true");
   const labels = el("div", undefined, "asset-text");
-  labels.append(el("strong", currency, "asset-title"), el("span", unitPrice(currency, denomination.value), "asset-label"));
+  const fiat=fiatCodes.has(currency);
+  const title=el("strong",currency,"asset-title");
+  if(!fiat)title.classList.add("crypto-title");
+  labels.append(title,el("span",fiat?fiatPrice(currency):unitPrice(currency,denomination.value),"asset-label"));
+  row.classList.toggle("fiat-row",fiat);
   const longPrice=labels.lastChild.textContent.length>10;
   row.classList.toggle("long-price",longPrice);
   identity.append(icon, labels);
@@ -338,8 +361,8 @@ function tokenRow(currency, amount) {
   money.classList.toggle("long",amountLength>10);
   money.classList.toggle("extra-long",amountLength>16);
   row.append(identity,money);
-  if (chartsEnabled) {
-    if(previewObserver && (!fiatCodes.has(currency) || fiatHistory[currency].length>=2)){
+  if (chartsEnabled || fiat) {
+    if(previewObserver && !fiat){
       const graph=document.createElementNS("http://www.w3.org/2000/svg","svg");
       graph.dataset.asset=currency;
       graph.setAttribute("viewBox","0 0 84 30");
@@ -350,9 +373,9 @@ function tokenRow(currency, amount) {
     }
     row.tabIndex = 0;
     row.setAttribute("role","button");
-    row.setAttribute("aria-label", [tr("График ")+currency+" · "+tokens[currency], labels.lastChild.textContent,
+    row.setAttribute("aria-label", [(fiat?labelFor("Конвертер ","Converter "):tr("График "))+currency+" · "+tokens[currency], labels.lastChild.textContent,
       money.firstChild.textContent+" "+currency,equivalent.textContent].join(", "));
-    row.onclick = () => marketSheet(currency, amount, icon.cloneNode());
+    row.onclick = () => marketSheet(currency, amount, icon.cloneNode(true));
     row.onkeydown = e => {
       if (["Enter"," "].includes(e.key)) { e.preventDefault(); row.click(); }
     };
@@ -417,55 +440,107 @@ function reviewText(r){
   return [r.kind==="external"?labelFor("Внешний перевод","External transfer"):r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
     balancesHidden?"•••":formatAmount(r.amount)+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
 }
+function glyph(name){
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"), use=document.createElementNS(ns,"use");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("class","wallet-glyph");
+  svg.setAttribute("aria-hidden","true");
+  use.setAttribute("href","#glyph-"+name);
+  svg.append(use);
+  return svg;
+}
+
+function historyEntry({date,title,amount,caption,icon,tone="",open}){
+  const row=el("li",undefined,"activity");
+  row.dataset.time=date.getTime();
+  const button=action("",open,"activity-open");
+  const badge=el("span",undefined,"activity-icon");
+  badge.append(glyph(icon));
+  const copy=el("span",undefined,"activity-copy");
+  const time=el("time",date.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"}));
+  time.dateTime=date.toISOString();
+  copy.append(el("b",title),time);
+  const values=el("span",undefined,"activity-value");
+  values.append(el("strong",amount));
+  if(caption)values.append(caption);
+  button.append(badge,copy,values);
+  row.dataset.tone=tone;
+  row.append(button);
+  return row;
+}
+
+function renderTimeline(target,items,progress){
+  items.sort((a,b)=>Number(b.dataset.time)-Number(a.dataset.time));
+  const groups=[];
+  if(progress)groups.push(el("li",progress,"estimate"));
+  const today=new Date(), yesterday=new Date();
+  yesterday.setDate(today.getDate()-1);
+  let group, last;
+  for(const item of items){
+    const date=new Date(Number(item.dataset.time)), key=date.toDateString();
+    if(key!==last){
+      const label=key===today.toDateString()?labelFor("Сегодня","Today"):
+        key===yesterday.toDateString()?labelFor("Вчера","Yesterday"):
+        date.toLocaleDateString(locale,{day:"numeric",month:"long",year:date.getFullYear()===today.getFullYear()?undefined:"numeric"});
+      const day=el("li",undefined,"activity-day");
+      group=el("ul",undefined,"activity-group");
+      day.append(el("h3",label),group);
+      groups.push(day);
+      last=key;
+    }
+    group.append(item);
+  }
+  target.replaceChildren(...groups);
+  $("#empty-history").hidden=groups.length>0 || (!productionUI && !data);
+}
+
+function receiptLine(box,label,value){
+  const line=el("div");
+  line.append(el("small",label),el("b",value));
+  box.append(line);
+}
+
+function reviewDetail(r,date,title){
+  const box=el("div",undefined,"receipt review-receipt");
+  const unit=r.kind==="stars"?"Stars":r.currency;
+  box.append(el("strong",(balancesHidden?"•••":formatAmount(r.amount))+" "+unit),reviewStage(r.state));
+  const fields=[[labelFor("Способ","Method"),title],
+    [r.kind==="sbp"?labelFor("Банк","Bank"):r.kind==="card"?labelFor("Регион","Region"):tr("Получатель"),r.destination],
+    [labelFor("Дата и время","Date and time"),date.toLocaleString(locale)]];
+  for(const [label,value] of fields)receiptLine(box,label,value);
+  showSheet(labelFor("Заявка №","Request #")+r.id,[box]);
+}
+
 function drawHistory() {
   if(productionUI)return productionUI.renderHistory();
-  const items = (data?.history || []).filter(op=>!op.swap || op.direction==="out").map((operation) => {
-    const outgoing = operation.direction === "out";
-    const title = el("strong", balancesHidden ? "••• " + operation.currency :
-      (outgoing ? "−" : "+") + formatAmount(operation.amount) + " " + operation.currency);
-    title.dataset.direction = operation.direction;
-    if (operation.received && !balancesHidden)
-      title.textContent += " → +" + formatAmount(operation.received) + " " + operation.target;
-    const party = outgoing ? operation.to : operation.from;
-    const description = operation.swap ? tr("Обмен") : party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
-    const date = new Date(operation.created_at).toLocaleString(locale,{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
-    const row = el("li");
-    row.dataset.time=Date.parse(operation.created_at);
-    const detail = action("",()=>transactionDetail(operation), "history-detail");
-    const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : operation.swap?labelFor("Завершено","Completed"):"";
-    const meta=el("span",[description,date].join(" · "));
-    if(state)meta.prepend(el("b",state,operation.swap?"swap-done":"")," · ");
-    const mark=assetLogo(operation.currency);
-    mark.setAttribute("aria-hidden","true");
-    detail.classList.add("posted");
-    detail.append(mark,title,meta);
-    row.append(detail);
-    return row;
+  const items=(data?.history||[]).filter(op=>!op.swap||op.direction==="out").map(op=>{
+    const out=op.direction==="out";
+    const title=op.swap?tr("Обмен"):op.reversal?labelFor("Отмена операции","Reversal"):
+      op.to&&op.from?labelFor("Перевод","Transfer"):out?tr("Списание"):tr("Начисление");
+    const caption=op.reversed?el("small",tr("Отменена")):op.received?
+      el("small",balancesHidden?"•••":"+"+formatAmount(op.received)+" "+op.target,"swap-done"):null;
+    return historyEntry({date:new Date(op.created_at),title,caption,
+      icon:op.swap?"swap":op.reversal?"history":out?"out":"in",
+      tone:op.reversed?"muted":op.swap?"swap":out?"out":"in",
+      amount:(balancesHidden?"•••":(out?"−":"+")+formatAmount(op.amount))+" "+op.currency,
+      open:()=>transactionDetail(op)});
   });
   for(const r of data?.reviews||[]){
-    const row=el("li");
     const date=new Date(r.created.replace(" ","T")+"Z");
-    row.dataset.time=date.getTime();
-    row.append(el("strong","#"+r.id+" · "+reviewText(r)),reviewStage(r.state),el("span",
-      (r.state === 1 ? labelFor("Вывод обрабатывает оператор","An operator is processing your withdrawal") : labelFor("Заявка на вывод","Withdrawal request"))+" · "+date.toLocaleString(locale)));
-    items.push(row);
+    const title={external:labelFor("Внешний перевод","External transfer"),card:labelFor("На карту","To card"),
+      sbp:labelFor("Вывод по СБП","SBP withdrawal"),stars:"Telegram Stars"}[r.kind]||tr("Вывод");
+    items.push(historyEntry({date,title,icon:r.kind==="stars"?"star":r.kind==="card"?"card":"withdraw",
+      tone:"request",caption:reviewStage(r.state),open:()=>reviewDetail(r,date,title),
+      amount:(balancesHidden?"•••":formatAmount(r.amount))+" "+(r.kind==="stars"?"Stars":r.currency)}));
   }
   for(const attempt of data?.attempts||[]){
-    const row=el("li"), date=new Date(attempt.created);
-    row.dataset.time=date.getTime();
-    const title=labelFor("Внешний перевод","External transfer");
-    const amount=(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency;
-    const state=labelFor("Не отправлен","Not sent");
-    const meta=attempt.masked+" · "+date.toLocaleString(locale);
-    const detail=action("",externalWithdrawal,"history-detail");
-    detail.append(el("strong",title+" · "+amount),el("b",state,"review-stage stage-0"),el("span",meta));
-    row.append(detail);
-    items.push(row);
+    items.push(historyEntry({date:new Date(attempt.created),title:labelFor("Внешний перевод","External transfer"),
+      amount:(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency,
+      caption:el("small",labelFor("Не отправлен","Not sent")),tone:"muted",icon:"out",
+      open:()=>showSheet(labelFor("Не отправлен","Not sent"),[el("p",attempt.masked),el("small",new Date(attempt.created).toLocaleString(locale))])}));
   }
-  items.sort((a,b)=>Number(b.dataset.time)-Number(a.dataset.time));
-  if(converting.has(active?.address)) items.unshift(el("li",converting.get(active.address),"estimate"));
-  $("#history").replaceChildren(...items);
-  $("#empty-history").hidden = !data || items.length > 0;
+  renderTimeline($("#history"),items,converting.get(active?.address));
 }
 
 function recovery(target, message, retry) {
@@ -659,17 +734,6 @@ function externalRequest(fields){
     el("p",labelFor("Проверь адрес перед подтверждением.","Check the address before confirming."),"muted"),
     status,save,action(tr("Изменить"),()=>transferForm(fields.recipient,fields))
   ]);
-}
-
-function externalWithdrawal() {
-  const panel=el("div",undefined,"sheet-list");
-  panel.append(
-    el("p",labelFor("Обратитесь в поддержку.","Please contact support."),"review-instructions"),
-    el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."),"muted small")
-  );
-  if(supportUrl) panel.append(action(labelFor("Связаться с поддержкой","Contact support"),()=>support(),"primary"));
-  else panel.append(el("p",tr("Аккаунт поддержки пока не подключён."),"muted small"));
-  showSheet(labelFor("Требуется проверка перевода.","Transfer review required."),[panel]);
 }
 
 function transferForm(recipient = "", draft) {
@@ -1185,13 +1249,14 @@ start().finally(finishLaunch);
 
 
 function marketSheet(code, amount, icon) {
+  if(fiatCodes.has(code))return fiatSheet(code);
   const panel = el("section", undefined, "quotes");
   const head = el("div"), pair = el("div"), price = el("strong","—"), change = el("b");
   pair.append(el("small",code+" / USD"), price);
   head.append(icon,pair,change);
   const card = el("section"), date = action("",()=>select(-1),"quote-date");
   const plot = el("canvas"), ticks = el("div"), tabs = el("div"), balance = el("footer");
-  const status = el("small"), retry = action(tr("Повторить"),async()=>{if(fiatCodes.has(code))await updatePrices();if(panel.isConnected)load(days);});
+  const status = el("small"), retry = action(tr("Повторить"),()=>load(days));
   plot.tabIndex = 0;
   plot.setAttribute("role","slider");
   plot.setAttribute("aria-label",tr("Цена по времени"));
@@ -1199,12 +1264,9 @@ function marketSheet(code, amount, icon) {
   date.title = tr("К последней цене");
   card.append(date,plot,ticks);
   panel.append(head,card,tabs,status,retry,balance);
-  showSheet(tokens[code],[panel]);
+  showSheet(tokens[code]+" 💎",[panel]);
   let days, points=[], index=-1, timer, version=0;
-  const fiat=fiatCodes.has(code);
-  const inverse=el("small",undefined,"inverse-rate");
-  if(fiat)head.after(inverse);
-  const labels = fiat?{}:{1:tr("24 ч"),7:tr("7 дней"),30:tr("30 дней")};
+  const labels = {1:tr("24 ч"),7:tr("7 дней"),30:tr("30 дней")};
   for (const d of Object.keys(labels)) tabs.append(action(labels[d],()=>load(d),"period"));
   const time = (t,full=false)=>new Date(t*1000).toLocaleString(locale,{
     ...(full||days!=="1"?{day:"numeric",month:"short"}:{}),
@@ -1216,7 +1278,7 @@ function marketSheet(code, amount, icon) {
     const n=points.length-1, j=i<0?n:i;
     const [stamp,value]=points[j];
     price.textContent="$"+rateNumber(Number(value));
-    date.textContent=(fiat?code:"Kraken")+" · "+time(stamp,true)+(i<0?"":"  ↺");
+    date.textContent="Kraken · "+time(stamp,true)+(i<0?"":"  ↺");
     plot.setAttribute("aria-valuenow",j);
     plot.setAttribute("aria-valuetext",date.textContent+" "+price.textContent);
     const c=plot.getContext("2d"), w=plot.clientWidth,h=plot.clientHeight;
@@ -1265,20 +1327,7 @@ function marketSheet(code, amount, icon) {
     retry.hidden=true;
     status.hidden=!!points.length; status.textContent=tr("Загружаем цены Kraken…");
     try {
-      if(fiat){
-        const rate=quote(code);
-        price.textContent=unitPrice(code);
-        inverse.textContent=rate?"1 USD = "+rateNumber(1/Number(rate.price))+" "+code:"";
-        if(!rate || fiatHistory[code].length<2){
-          card.hidden=balance.hidden=change.hidden=true;
-          status.hidden=false;
-          status.textContent=rate?rate.source+" · "+time(rate.time,true):tr("Нет курса");
-          retry.hidden=!!rate;
-          timer=setTimeout(()=>load(d),30000);
-          return;
-        }
-      }
-      const result=fiat?{points:fiatHistory[code]}:await request("/api/chart/"+code+"/"+d);
+      const result=await request("/api/chart/"+code+"/"+d);
       if(id!==version||!panel.isConnected)return;
       const selected=points[index]?.[0];
       points=result.points;
@@ -1300,7 +1349,6 @@ function marketSheet(code, amount, icon) {
     }
     if(id===version&&panel.isConnected&&sheet.open)timer=setTimeout(()=>load(d),30000);
   }
-  if(fiat)panel.refreshRates=()=>load("1");
   load("1");
 }
 

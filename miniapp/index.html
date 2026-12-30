@@ -8,18 +8,41 @@
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css?v=runo4">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=runo9">
+  <link rel="stylesheet" href="/wallet.css?v=visual10">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/language.js?v=runo9"></script>
   <script defer src="/controls.js?v=runo9"></script>
-  <script defer src="/preferences.js?v=runo9"></script>
-  <link rel="stylesheet" href="/account.css?v=4">
-  <script defer src="/account.js?v=4"></script>
-  <script defer src="/app.js?v=runo9"></script>
+  <script defer src="/preferences.js?v=visual10"></script>
+  <link rel="stylesheet" href="/account.css?v=visual10">
+  <script defer src="/account.js?v=visual10"></script>
+  <script defer src="/app.js?v=visual10"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
     <defs>
+      <path id="glyph-activity" d="M2 12h5l3-8 4 16 3-8h5"/>
+      <path id="glyph-globe" d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18m-9-9c-5 5-5 13 0 18 5-5 5-13 0-18Z"/>
+      <path id="glyph-percent" d="M5 19 19 5M10 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm10 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
+      <path id="glyph-eye" d="M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
+      <path id="glyph-headphones" d="M3 15v-3a9 9 0 0 1 18 0v5q0 4-5 4h-3M3 12h3q2 0 2 2v2q0 2-2 2H5q-2 0-2-2ZM21 12h-3q-2 0-2 2v2q0 2 2 2h2"/>
+      <path id="glyph-lock" d="M7 10V7a5 5 0 1 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm6 4v3"/>
+      <path id="glyph-chart" d="M4 20v-6m6 6V9m6 11v-4m5 4V9M3 9l7-6 6 7 5-6"/>
+      <path id="glyph-snow" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10l3-1V6m10 0v3l3 1M4 14l3 1v3m10 0v-3l3-1"/>
+
+      <path id="glyph-out" d="M5 19 18.5 5.5M7 5.5h11.5V17"/>
+      <path id="glyph-in" d="M19 5 5.5 18.5M17 18.5H5.5V7"/>
+      <path id="glyph-swap" d="M3 8h17l-4.5-4.5M21 16H4l4.5 4.5"/>
+      <path id="glyph-qr" d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M7 7h3v3H7zm7 0h3v3h-3zM7 14h3v3H7zm7 0h.1M17 14v3h-3"/>
+      <path id="glyph-wallet" d="M20 10V8a2 2 0 0 0-2-2H5a2.3 2.3 0 0 0-2.3 2.3v9.4A2.3 2.3 0 0 0 5 20h13a2 2 0 0 0 2-2v-2M3 7l12-4a2 2 0 0 1 2.6 1.9V6M20 10h-4a3 3 0 0 0 0 6h4a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1M16.4 13h.1"/>
+      <path id="glyph-withdraw" d="M12 15V3m-5 5 5-5 5 5M3 14v4a2.5 2.5 0 0 0 2.5 2.5h13A2.5 2.5 0 0 0 21 18v-4"/>
+      <path id="glyph-history" d="M3 5v5h5M3.3 10a9 9 0 1 1 .6 6M12 7.5V12l3.5 2.2"/>
+      <path id="glyph-grid" d="M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Zm12.5 0v7M14 17.5h7"/>
+      <path id="glyph-star" d="m12 2.7 3 6 6.7 1-4.9 4.7 1.2 6.7-6-3.1-6 3.1 1.2-6.7-4.9-4.7 6.7-1Z"/>
+      <path id="glyph-card" d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M7 15h3"/>
+      <path id="glyph-search" d="M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM16 16l5 5"/>
+      <path id="glyph-sort" d="M6 4v16m-3.5-3.5L6 20l3.5-3.5M11 5h10M11 10h7M12 15h3"/>
+      <path id="glyph-settings" d="M3 7h4m6 0h8M3 17h8m6 0h4M13 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm4 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
+
       <linearGradient id="ice" x1=".28" y1="0" x2=".64" y2="1">
         <stop stop-color="#83d8ff"/>
         <stop offset=".46" stop-color="#389bfa"/>
@@ -40,7 +63,7 @@
       <div class="brand"><span class="brand-mark" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg></span><h1>Runo<span>Wallet</span></h1></div>
       <select hidden id="language" aria-label="Язык / Language"><option value="ru">RU</option><option value="en">EN</option></select>
       <button id="lang-chip" class="chip" type="button" aria-label="Язык / Language"></button>
-      <button class="icon-button" id="settings" type="button" aria-label="Настройки" title="Настройки" hidden><span class="icon i-settings" aria-hidden="true"></span></button>
+      <button class="icon-button" id="settings" type="button" aria-label="Настройки" title="Настройки" hidden><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-settings"/></svg></button>
     </header>
 
     <main>
@@ -112,24 +135,24 @@
             <p class="balance-note" id="balance-note" hidden></p>
             <p class="balance-note" id="price-status"></p>
             <button class="wallet-picker" type="button" id="wallet-picker" aria-label="Выбрать кошелёк">
-              <span class="icon i-wallet" aria-hidden="true"></span>
+              <svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-wallet"/></svg>
               <span id="wallet-name"></span><span id="wallet-address"></span><span class="icon i-chevron-down" aria-hidden="true"></span>
             </button>
           </div>
 
           <div class="quick-actions" aria-label="Действия с кошельком">
-            <button type="button" data-action="send"><span class="action-icon"><span class="icon i-arrow-up-right" aria-hidden="true"></span></span>Отправить</button>
-            <button type="button" data-action="receive"><span class="action-icon"><span class="icon i-arrow-down-left" aria-hidden="true"></span></span>Получить</button>
-            <button type="button" data-action="scan"><span class="action-icon"><span class="icon i-scan-qr-code" aria-hidden="true"></span></span>Скан QR</button>
-            <button type="button" data-action="swap"><span class="action-icon"><span class="icon i-arrow-left-right" aria-hidden="true"></span></span>Обмен</button>
+            <button type="button" data-action="send"><span class="action-icon"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-out"/></svg></span>Отправить</button>
+            <button type="button" data-action="receive"><span class="action-icon"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-in"/></svg></span>Получить</button>
+            <button type="button" data-action="scan"><span class="action-icon"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-qr"/></svg></span>Скан QR</button>
+            <button type="button" data-action="swap"><span class="action-icon"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-swap"/></svg></span>Обмен</button>
           </div>
 
           <section id="tokens" class="assets" aria-labelledby="tokens-title">
             <div class="section-head">
               <h2 id="tokens-title">Активы</h2>
               <div class="tools">
-                <button class="icon-button" type="button" id="search-toggle" aria-label="Поиск токенов" aria-expanded="false" aria-controls="token-search" title="Поиск токенов"><span class="icon i-search" aria-hidden="true"></span></button>
-                <button class="icon-button" type="button" id="sort" aria-label="Сортировать по балансу" aria-pressed="false" title="Сортировать по балансу"><span class="icon i-arrow-down-wide-narrow" aria-hidden="true"></span></button>
+                <button class="icon-button" type="button" id="search-toggle" aria-label="Поиск токенов" aria-expanded="false" aria-controls="token-search" title="Поиск токенов"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-search"/></svg></button>
+                <button class="icon-button" type="button" id="sort" aria-label="Сортировать по балансу" aria-pressed="false" title="Сортировать по балансу"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-sort"/></svg></button>
               </div>
             </div>
             <input id="token-search" type="search" placeholder="Название или тикер" aria-label="Поиск токенов" hidden>
@@ -175,10 +198,10 @@
     </main>
 
     <nav id="navigation" class="bottom-nav" aria-label="Разделы RunoWallet" hidden>
-      <button data-screen="wallet" type="button" aria-current="page"><span class="icon i-wallet" aria-hidden="true"></span>Кошелёк</button>
-      <button data-screen="history" type="button"><span class="icon i-history" aria-hidden="true"></span>История</button>
-      <button data-screen="exchange" type="button"><span class="icon i-arrow-up-right" aria-hidden="true"></span>Вывод</button>
-      <button data-screen="services" type="button"><span class="icon i-layout-grid" aria-hidden="true"></span>Сервисы</button>
+      <button data-screen="wallet" type="button" aria-current="page"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-wallet"/></svg>Кошелёк</button>
+      <button data-screen="history" type="button"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-history"/></svg>История</button>
+      <button data-screen="exchange" type="button"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-withdraw"/></svg>Вывод</button>
+      <button data-screen="services" type="button"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-grid"/></svg>Сервисы</button>
     </nav>
   </div>
 
@@ -200,7 +223,7 @@
     </div>
     <div class="card-tools">
       <button type="button" id="card-copy" class="secondary">Скопировать адрес</button>
-      <button type="button" id="card-qr" class="primary"><span class="icon i-scan-qr-code" aria-hidden="true"></span>Мой QR</button>
+      <button type="button" id="card-qr" class="primary"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-qr"/></svg>Мой QR</button>
     </div>
     <p id="card-status" role="status"></p>
   </dialog>

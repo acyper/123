@@ -41,8 +41,7 @@ function setupPreferences() {
   function line(box,icon,text,handler,id,checked) {
     const button = action("",handler,"setting");
     if (id) button.id = id;
-    const glyph = el("span",undefined,"icon i-"+icon);
-    button.append(glyph,el("span",text));
+    button.append(glyph(icon),el("span",text));
     if (checked !== undefined) {
       button.setAttribute("role","switch");
       button.setAttribute("aria-checked",String(checked));
@@ -60,17 +59,17 @@ function setupPreferences() {
     e.currentTarget.setAttribute("aria-checked",String(chartsEnabled));
     drawBalances();
   },"chart-switch",chartsEnabled);
-  line(view,"chart-no-axes-combined",labelFor("Стоимость активов","Asset currency"),()=>chooseOption(denomination),"currency-setting");
-  line(view,"layout-grid",labelFor("Язык","Language"),()=>chooseOption(languageMenu),"language-setting");
+  line(view,"chart",labelFor("Стоимость активов","Asset currency"),()=>chooseOption(denomination),"currency-setting");
+  line(view,"globe",labelFor("Язык","Language"),()=>chooseOption(languageMenu),"language-setting");
   const tools = group();
-  line(tools,"activity",tr("Курсы валют"),showRates);
+  line(tools,"swap",tr("Курсы валют"),showRates);
   line(tools,"percent",tr("Комиссии"),fees);
   line(tools,"headphones",tr("Поддержка"),support);
   const account = group();
   line(account,"wallet",tr("Мои кошельки"),()=>accountSheet(tr("Мои кошельки")));
-  line(account,"settings",labelFor("Изменить PIN-код","Change PIN"),()=>enterPin("change"),"change-pin");
+  line(account,"lock",labelFor("Изменить PIN-код","Change PIN"),()=>enterPin("change"),"change-pin");
   document.body.classList.toggle("winter",preference("winter","false")==="true");
-  line(account,"layout-grid",labelFor("Новогоднее оформление","Holiday theme"),e=>{
+  line(account,"snow",labelFor("Новогоднее оформление","Holiday theme"),e=>{
     const enabled = document.body.classList.toggle("winter");
     remember("winter",String(enabled));
     e.currentTarget.setAttribute("aria-checked",String(enabled));
@@ -79,7 +78,7 @@ function setupPreferences() {
 }
 
 function transactionDetail(op) {
-  const box = el("div",undefined,"receipt");
+  const box = el("div",undefined,"receipt review-receipt");
   const incoming = op.direction === "in";
   const title = op.swap ? tr("Обмен") : op.reversal ? labelFor("Отмена операции","Reversal") :
     !op.source ? tr("Начисление") : !op.recipient ? tr("Списание") :
@@ -90,8 +89,9 @@ function transactionDetail(op) {
   box.append(sum);
   if(op.reversed)box.append(el("p",tr("Отменена")));
   if(op.received)box.append(el("strong","+"+(balancesHidden?"••••":formatAmount(op.received))+" "+op.target));
-  if(op.to)box.append(el("p",tr("Получатель")+" · @"+op.to));
-  box.append(el("small",new Date(op.created_at).toLocaleString(locale)));
+  if(op.from)receiptLine(box,tr("Отправитель"),"@"+op.from);
+  if(op.to)receiptLine(box,tr("Получатель"),"@"+op.to);
+  receiptLine(box,labelFor("Дата и время","Date and time"),new Date(op.created_at).toLocaleString(locale));
   showSheet(title,[box]);
 }
 

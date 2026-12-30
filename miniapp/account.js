@@ -71,17 +71,20 @@ function productionDashboard(mode) {
   check.onclick=()=>refreshStatus(selected);
 
   function transaction(row) {
-    const item=document.createElement("li"), title=document.createElement("strong"), detail=document.createElement("small");
-    title.textContent=(types.get(row.type)||"Операция")+" · "+(balancesHidden?"•••":display(row.amount))+" "+row.currency;
-    detail.textContent=fmtTime.format(new Date(row.created_at))+" · "+(states.get(row.status)||"Статус не определён");
-    item.append(title,detail);
-    if (row.withdrawal_id) {
-      const button=document.createElement("button");
-      button.textContent="Проверить статус";
-      button.onclick=()=>refreshStatus(row.withdrawal_id);
-      item.append(button);
-    }
-    return item;
+    const title=types.get(row.type)||"Операция";
+    const date=new Date(row.created_at);
+    const amount=(balancesHidden?"•••":display(row.amount))+" "+row.currency;
+    const state=states.get(row.status)||"Статус не определён";
+    const open=()=>{
+      const content=[el("strong",amount),el("p",state),el("small",fmtTime.format(date))];
+      if(row.withdrawal_id)content.push(action("Проверить статус",()=>{
+        sheet.close();
+        refreshStatus(row.withdrawal_id);
+      }));
+      showSheet(title,content);
+    };
+    return historyEntry({date,title,amount,caption:el("small",state),open,
+      icon:row.type==="deposit"?"in":row.type==="withdrawal"?"withdraw":"out"});
   }
 
   function usdtUnits(value) {
@@ -115,7 +118,7 @@ function productionDashboard(mode) {
   }
 
   function renderHistory(){
-    node("operations").replaceChildren(...(account?.items || []).map(transaction));
+    renderTimeline(node("operations"),(account?.items || []).map(transaction));
     node("empty-history").hidden=!account || account.items.length>0;
   }
 

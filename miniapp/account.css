@@ -3,10 +3,7 @@
 #request-form:not([hidden]) {display:grid;gap:14px}
 #request-form label {display:grid;gap:6px;color:var(--muted);font-size:14px}
 #request-form input {font-size:16px;width:100%;min-width:0}
-#operations li {display:grid;gap:6px;padding:13px 0;border-bottom:1px solid var(--line)}
-#operations strong {overflow-wrap:anywhere;font-size:15px}
-#operations small,#availability {color:var(--muted)}
-#operations button {text-align:left;background:none;padding:6px 0;border:0;color:var(--blue)}
+#availability {color:var(--muted)}
 #result,#availability {font-size:14px;line-height:1.45}
 #result:empty,#availability:empty {display:none}
 #result {color:var(--blue)}
@@ -14,5 +11,3 @@
 #result[data-state=rejected],#result[data-state=error] {color:var(--danger)}
 #overview-status:not(:empty) {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
 #overview-status .reconnect {margin:0;padding:7px 10px}
-#operations li {min-width:0}
-#operations small {overflow-wrap:anywhere}
