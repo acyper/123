@@ -44,22 +44,22 @@ class BotTests(unittest.TestCase):
         api = Mock()
         handle(api, {"message": {"chat": {"id": 1, "type": "private"}, "text": "/support"}}, {})
         rows = api.call.call_args.args[1]["reply_markup"]["inline_keyboard"]
-        self.assertEqual(rows[0][0]["url"], "https://t.me/PiccoSupport")
+        self.assertEqual(rows[0][0]["url"], "https://t.me/RunoSup")
 
     def test_unconfigured_keyboard(self):
         rows = keyboard({})["inline_keyboard"]
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0][0]["callback_data"], "app_pending")
-        self.assertEqual(rows[1][0]["url"], "https://t.me/PiccoSupport")
+        self.assertEqual(rows[1][0]["url"], "https://t.me/RunoSup")
 
     def test_configured_keyboard(self):
-        cfg = {"mini_app_url": "https://example.com/app", "support_username": "PiccoSupport"}
+        cfg = {"mini_app_url": "https://example.com/app", "support_username": "RunoSup"}
         rows = keyboard(cfg)["inline_keyboard"]
         self.assertEqual(rows[0][0]["text"], "Открыть RunoWallet")
         self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
         rows = keyboard(dict(cfg, main_app=True))["inline_keyboard"]
         self.assertEqual(rows[0][0]["url"], "https://t.me/RunoApp?startapp")
-        self.assertEqual(rows[1][0]["url"], "https://t.me/PiccoSupport")
+        self.assertEqual(rows[1][0]["url"], "https://t.me/RunoSup")
 
     def test_start_sends_banner(self):
         api = Mock()

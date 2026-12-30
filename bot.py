@@ -110,7 +110,7 @@ class Telegram:
         return result["result"]
 
 
-SUPPORT_USERNAME = "PiccoSupport"
+SUPPORT_USERNAME = "RunoSup"
 
 
 def keyboard(cfg):
