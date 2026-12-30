@@ -209,6 +209,9 @@ button {letter-spacing:inherit}
 .sheet::backdrop {background:#030813a8;backdrop-filter:blur(6px)}
 .sheet-head {margin-bottom:16px}
 .sheet-head h2 {font-size:19px}
+@media(max-width:370px) {
+  #sheet:has(.review-instructions) #sheet-title {font-size:clamp(15px,4.7vw,17px);line-height:1.28}
+}
 .sheet .primary,.sheet .secondary,.primary,.secondary {border-radius:14px;min-height:47px;font-weight:595;font-size:14px}
 .sheet .primary,.primary {background:linear-gradient(120deg,#99ddff,#70bdff);color:#041831}
 .sheet label {letter-spacing:-.01em;line-height:1.4}

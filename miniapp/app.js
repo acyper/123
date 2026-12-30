@@ -556,14 +556,14 @@ function externalWithdrawal(transfer, historyMeta) {
   panel.append(el("strong",amount+" · "+labelFor("Не отправлен","Not sent")));
   if(historyMeta) panel.append(el("p",historyMeta,"muted small"));
   panel.append(
-    el("p",labelFor("Для одобрения вывода на внешний кошелёк обратитесь в поддержку. Вывод обрабатывает модератор вручную.",
-      "Contact support for approval of a withdrawal to an external wallet. A moderator handles withdrawals manually."),"review-instructions"),
+    el("p",labelFor("Для одобрения перевода на внешний кошелёк обратитесь в службу поддержки.",
+      "Contact support to request approval for a transfer to an external wallet."),"review-instructions"),
     el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."),"muted small")
   );
   if(supportUrl) panel.append(action(labelFor("Связаться с поддержкой","Contact support"),()=>support(),"primary"));
   else panel.append(el("p",tr("Аккаунт поддержки пока не подключён."),"muted small"));
   if(!historyMeta) panel.append(action(labelFor("Изменить адрес","Edit address"),()=>transferForm(transfer.recipient,transfer)));
-  showSheet(labelFor("Внешний перевод","External transfer"),[panel]);
+  showSheet(labelFor("Требуется дополнительная проверка","Additional review required"),[panel]);
 }
 
 function transferForm(recipient = "", draft) {
