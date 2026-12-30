@@ -63,7 +63,7 @@ async function request(path, body) {
   for (let attempt = 0; attempt < (body === undefined ? 3 : 1); attempt++) {
     if (attempt) await new Promise(resolve => setTimeout(resolve, 650 * attempt));
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), path==="/api/transfers/preview" ? 15000 : 12000);
     try {
       response = await fetch(path, {...options, signal: controller.signal});
       if (![502,503,504].includes(response.status)) break;
@@ -502,40 +502,6 @@ function receive() {
   }).catch(error=>recovery(placeholder,error.message,receive));
 }
 
-function externalDetailsCountdown(panel,edit){
-  const t=labelFor;
-  const box=el("div",undefined,"sheet-list external-delay");
-  const track=el("div",undefined,"delay-track");
-  const bar=el("div");
-  track.append(bar);
-  const caption=el("small");
-  const deadline=performance.now()+15000;
-  let timer;
-  function stop(){
-    clearTimeout(timer);
-    sheet.removeEventListener("close",stop);
-  }
-  function reveal(){
-    stop();
-    if(sheet.open && box.isConnected)
-      showSheet(t("Требуется проверка средств","Source of funds review required"),[panel]);
-  }
-  function tick(){
-    if(!sheet.open || !box.isConnected)return stop();
-    const left=deadline-performance.now();
-    if(left<=0)return reveal();
-    caption.textContent=t("Подробности через ","Details in ")+Math.ceil(left/1000)+t(" с"," s");
-    timer=setTimeout(tick,Math.min(250,left));
-  }
-  box.append(el("p",t("Средства не списаны. Перевод на внешний адрес не выполнен.","No funds debited. External transfer not sent.")),
-    track,caption,action(t("Показать подробности","Show details"),reveal,"primary"),
-    action(t("Изменить адрес","Edit address"),()=>{stop();edit();}));
-  showSheet(t("Перевод не отправлен","Transfer not sent"),[box]);
-  if(!reducedMotion.matches)bar.animate([{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:15000,fill:"both"});
-  else track.hidden=true;
-  sheet.addEventListener("close",stop,{once:true});
-  tick();
-}
 
 function transferForm(recipient = "", draft) {
   const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
@@ -558,6 +524,11 @@ function transferForm(recipient = "", draft) {
       currency: form.elements.currency.value,
       amount: form.elements.amount.value.trim().replace(",", "."),
     };
+    form.setAttribute("aria-busy","true");
+    const loading=el("div",labelFor("Проверяем данные перевода","Checking transfer details"),"transfer-loading");
+    loading.setAttribute("role","status");
+    form.after(loading);
+    form.hidden=true;
     try {
       const preview = await request("/api/transfers/preview", fields);
       if (sheet.open && form.isConnected) showConfirmation(fields, preview);
@@ -572,11 +543,14 @@ function transferForm(recipient = "", draft) {
           action(labelFor("Связаться с поддержкой","Contact support"),support,"primary"),
           action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields))
         );
-        externalDetailsCountdown(panel,()=>transferForm(fields.recipient,fields));
+        showSheet(labelFor("Требуется проверка средств","Source of funds review required"),[panel]);
         return;
       }
       announce(status, error.message, true);
     } finally {
+      loading.remove();
+      form.hidden=false;
+      form.removeAttribute("aria-busy");
       button.disabled = false;
     }
   });
