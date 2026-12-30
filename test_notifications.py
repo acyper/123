@@ -141,6 +141,7 @@ class NotificationTests(unittest.TestCase):
         notifications.deliver_one(self.wallets, self.api, bot.APP_LINK)
         button = self.api.call.call_args.args[1]["reply_markup"]["inline_keyboard"][0][0]
         self.assertEqual(button["url"], "https://t.me/PiccoApp?startapp")
+        self.assertEqual(button["text"], "Открыть RunoWallet")
         self.assertNotIn("web_app", button)
 
     def test_exact_equivalents_across_all_assets(self):

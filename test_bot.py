@@ -22,12 +22,12 @@ class BotTests(unittest.TestCase):
         self.assertEqual(set(fields),{"animation","chat_id","reply_markup"})
         media = fields["animation"]
         self.assertEqual(media.get_content_type(),"video/mp4")
-        self.assertEqual(media.get_filename(),"picco-start.mp4")
+        self.assertEqual(media.get_filename(),"runo-start.mp4")
         data = media.get_payload(decode=True)
         self.assertEqual(data, START_ANIMATION.read_bytes())
         self.assertEqual(data[4:8], b"ftyp")
         buttons = json.loads(fields["reply_markup"].get_payload(decode=True))["inline_keyboard"]
-        self.assertEqual([r[0]["text"] for r in buttons],["Открыть PiccoWallet","Поддержка"])
+        self.assertEqual([r[0]["text"] for r in buttons],["Открыть RunoWallet","Поддержка"])
         bot.welcome(api, 2, cfg)
         self.assertNotIn("caption",json.loads(urlopen.call_args.args[0].data))
         self.assertEqual(json.loads(urlopen.call_args.args[0].data)["animation"],"cached")
@@ -55,7 +55,7 @@ class BotTests(unittest.TestCase):
     def test_configured_keyboard(self):
         cfg = {"mini_app_url": "https://example.com/app", "support_username": "PiccoSupport"}
         rows = keyboard(cfg)["inline_keyboard"]
-        self.assertEqual(rows[0][0]["text"], "Открыть PiccoWallet")
+        self.assertEqual(rows[0][0]["text"], "Открыть RunoWallet")
         self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
         rows = keyboard(dict(cfg, main_app=True))["inline_keyboard"]
         self.assertEqual(rows[0][0]["url"], "https://t.me/PiccoApp?startapp")
@@ -79,6 +79,7 @@ class BotTests(unittest.TestCase):
         api = Mock()
         handle(api, {"message": {"chat": {"id": 123, "type": "private"}, "text": "/support"}}, {})
         self.assertEqual(api.call.call_args.args[0], "sendMessage")
+        self.assertIn("RunoWallet", api.call.call_args.args[1]["text"])
 
     def test_group_ignored(self):
         api = Mock()

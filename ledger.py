@@ -1,4 +1,4 @@
-"""Append-only accounting for internal, non-blockchain PiccoWallet balances."""
+"""Append-only accounting for internal, non-blockchain RunoWallet balances."""
 from contextlib import closing
 import re
 import time

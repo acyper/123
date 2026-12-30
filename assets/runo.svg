@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 128" width="1040" height="1024" role="img" aria-label="RunoWallet">
+      <linearGradient id="ice" x1=".28" y1="0" x2=".64" y2="1">
+        <stop stop-color="#83d8ff"/>
+        <stop offset=".46" stop-color="#389bfa"/>
+        <stop offset="1" stop-color="#1b55db"/>
+      </linearGradient>
+      <path id="diamond" fill="url(#ice)" fill-rule="evenodd"
+        d="M27 5H103L130 32V56L100 88L80 60C93 58 101 50 101 38C101 24 91 16 75 16H37V76L54 94V61H61L88 101L65 125L0 56V32Z
+           M54 30H74C81 30 85 33 85 39S81 48 74 48H54Z"/>
+</svg>

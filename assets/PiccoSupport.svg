@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="4096" height="4096">
 <defs>
-      <linearGradient id="ice" x2="0" y2="1">
-        <stop stop-color="#a4eaff"/>
-        <stop offset=".46" stop-color="#26baff"/>
-        <stop offset="1" stop-color="#0067db"/>
+      <linearGradient id="ice" x1=".28" y1="0" x2=".64" y2="1">
+        <stop stop-color="#83d8ff"/>
+        <stop offset=".46" stop-color="#389bfa"/>
+        <stop offset="1" stop-color="#1b55db"/>
       </linearGradient>
       <path id="diamond" fill="url(#ice)" fill-rule="evenodd"
-        d="M25 0H105L130 29V57L65 128 0 57V29Z
-           M43 15H84Q89 15 93 19L101 27Q104 30 104 35V41Q104 46 101 49L92 58Q89 62 83 62H61V94Q61 101 62 106Q43 95 43 79Z
-           M61 28V49H79Q82 49 84 47L89 42Q91 38 88 35L83 30Q81 28 79 28Z"/>
+        d="M27 5H103L130 32V56L100 88L80 60C93 58 101 50 101 38C101 24 91 16 75 16H37V76L54 94V61H61L88 101L65 125L0 56V32Z
+           M54 30H74C81 30 85 33 85 39S81 48 74 48H54Z"/>
 
 <radialGradient id="bg" cy="44%" r="62%"><stop stop-color="#113968"/><stop offset=".62" stop-color="#08172c"/><stop offset="1" stop-color="#030812"/></radialGradient>
 <linearGradient id="metal" x2=".28" y2="1"><stop stop-color="#ffffff"/><stop offset=".54" stop-color="#c5eeff"/><stop offset="1" stop-color="#62bbff"/></linearGradient>

@@ -22,7 +22,7 @@ function walletQR(address) {
   const canvas = el("canvas");
   const size = 10;
   canvas.width = canvas.height = (cells + 8) * size;
-  canvas.setAttribute("aria-label", tr("QR-код адреса PiccoWallet"));
+  canvas.setAttribute("aria-label", tr("QR-код адреса RunoWallet"));
   const context = canvas.getContext("2d");
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -48,7 +48,7 @@ function walletQR(address) {
   context.fillStyle = "#fff";
   context.fill(new Path2D($("#diamond").getAttribute("d")), "evenodd");
   context.restore();
-  box.append(canvas, el("figcaption", "PiccoWallet"));
+  box.append(canvas, el("figcaption", "RunoWallet"));
   return box;
 }
 
@@ -80,7 +80,7 @@ function qrUpload() {
       }
       if (sheet.open && box.isConnected) transferForm(code.data);
     } catch {
-      announce(message, tr("QR-код PiccoWallet не распознан. Выбери чёткое изображение до 12 МБ."), true);
+      announce(message, tr("QR-код RunoWallet не распознан. Выбери чёткое изображение до 12 МБ."), true);
     } finally {
       input.value = "";
     }

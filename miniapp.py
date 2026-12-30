@@ -1,4 +1,4 @@
-"""Local PiccoWallet Mini App for registration and wallet selection."""
+"""Local RunoWallet Mini App for registration and wallet selection."""
 import argparse
 import pin
 from contextlib import closing
@@ -24,7 +24,7 @@ ICON_PART = r"[\U0001f300-\U0001faff\u2190-\u2bff©®™]\ufe0f?[\U0001f3fb-\U00
 WALLET_ICON = re.compile(
     rf"(?:{ICON_PART})(?:\u200d{ICON_PART})*|[\U0001f1e6-\U0001f1ff]{{2}}|[0-9#*]\ufe0f?\u20e3"
 )
-RESERVED = {"admin", "administrator", "support", "picco", "piccowallet", "piccoappbot", "telegram", "system"}
+RESERVED = {"admin", "administrator", "support", "picco", "piccowallet", "runo", "runowallet", "runowalletbot", "piccoappbot", "telegram", "system"}
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wallets (
     telegram_id INTEGER NOT NULL,
@@ -54,6 +54,7 @@ STATIC = {
     "/app.js": ("miniapp/app.js", "text/javascript; charset=utf-8"),
     "/app.css": ("miniapp/app.css", "text/css; charset=utf-8"),
     "/logo.png": ("assets/brand-icon-blue.png", "image/png"),
+    "/runo.svg": ("assets/runo.svg", "image/svg+xml"),
     "/ui-icons.png": ("assets/lucide/ui.png", "image/png"),
 }
 
@@ -79,7 +80,7 @@ class RequestError(ValueError):
 
 def telegram_id(init_data, token, *, now=None):
     if not init_data or len(init_data) > 8192:
-        raise RequestError(401, "Открой PiccoWallet из Telegram.")
+        raise RequestError(401, "Открой RunoWallet из Telegram.")
     try:
         pairs = parse_qsl(init_data, strict_parsing=True, errors="strict", max_num_fields=32)
         fields = dict(pairs)
@@ -307,14 +308,14 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if not wallet:
                     raise RequestError(404, "Кошелёк не найден.")
                 from html import escape
-                message = (f"PiccoWallet\n<code>@{escape(wallet['username'])}</code>\n"
+                message = (f"RunoWallet\n<code>@{escape(wallet['username'])}</code>\n"
                            f"<code>{escape(address)}</code>")
                 try:
                     result = Telegram(token).call("savePreparedInlineMessage", {
                         "user_id": actor, "allow_user_chats": True, "allow_group_chats": True,
                         "allow_channel_chats": True, "allow_bot_chats": True,
                         "result": {"type": "article", "id": secrets.token_hex(12),
-                                   "title": "PiccoWallet", "input_message_content": {
+                                   "title": "RunoWallet", "input_message_content": {
                                        "message_text": message, "parse_mode": "HTML"}}
                     })
                 except APIError:
@@ -454,7 +455,7 @@ def main():
     handler = make_handler(Wallets(db), token, options.demo, options.trial, support, owner)
     with ThreadingHTTPServer(("127.0.0.1", options.port), handler) as server:
         url = f'http://127.0.0.1:{server.server_port}'
-        print(f'PiccoWallet: {url}', flush=True)
+        print(f'RunoWallet: {url}', flush=True)
         if options.open_browser:
             webbrowser.open(url)
         try:

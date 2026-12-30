@@ -94,7 +94,7 @@ def receipt_params(chat, text, app_url):
     params = dict(chat_id=chat, text=text, parse_mode="HTML")
     if app_url == bot.APP_LINK:
         params["reply_markup"] = {"inline_keyboard": [[
-            {"text": "Открыть PiccoWallet", "url": bot.APP_LINK}
+            {"text": "Открыть RunoWallet", "url": bot.APP_LINK}
         ]]}
     return params
 

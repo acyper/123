@@ -1,4 +1,4 @@
-"""PiccoWallet Telegram bot — stage 1. Python 3.10+, standard library only."""
+"""RunoWallet Telegram bot — stage 1. Python 3.10+, standard library only."""
 import getpass
 import json
 import mimetypes
@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.local.json"
-START_ANIMATION = ROOT / "assets" / "picco-start.mp4"
+START_ANIMATION = ROOT / "assets" / "runo-start.mp4"
 BOT_USERNAMES = {"piccoappbot", "piccoapp"}
 APP_LINK = "https://t.me/PiccoApp?startapp"
 
@@ -33,7 +33,7 @@ def valid_app(url):
 
 def configure():
     cfg = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
-    print("PiccoWallet — локальная настройка. Токен не отправляется в чат.")
+    print("RunoWallet — локальная настройка. Токен не отправляется в чат.")
     token = getpass.getpass("Токен из BotFather (ввод скрыт; Enter — сохранить прежний): ").strip()
     token = token or cfg.get("token", "")
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
@@ -74,7 +74,7 @@ class Telegram:
             data = json.dumps(params, ensure_ascii=False).encode("utf-8")
             headers["Content-Type"] = "application/json"
         else:
-            boundary = "Picco" + secrets.token_hex(16)
+            boundary = "Runo" + secrets.token_hex(16)
             chunks = []
             for key, value in params.items():
                 if not isinstance(value, str):
@@ -116,7 +116,7 @@ SUPPORT_USERNAME = "PiccoSupport"
 def keyboard(cfg):
     app = cfg.get("mini_app_url", "")
     support = cfg.get("support_username") or SUPPORT_USERNAME
-    open_button = {"text": "Открыть PiccoWallet"}
+    open_button = {"text": "Открыть RunoWallet"}
     support_button = {"text": "Поддержка"}
     if cfg.get("main_app"):
         open_button["url"] = APP_LINK
@@ -151,16 +151,16 @@ def welcome(api, chat_id, cfg):
         print(f"Welcome animation rejected ({error.code}); sending text.", flush=True)
     except OSError:
         print("Welcome animation unavailable; sending text.", flush=True)
-    return api.call("sendMessage", {"chat_id": chat_id, "text": "PiccoWallet", "reply_markup": markup})
+    return api.call("sendMessage", {"chat_id": chat_id, "text": "RunoWallet", "reply_markup": markup})
 
 
 def handle(api, update, cfg):
     callback = update.get("callback_query")
     if callback:
         notices = {
-            "open_hint": "Нажми «Открыть» слева от поля сообщения в чате с PiccoWallet.",
+            "open_hint": "Нажми «Открыть» слева от поля сообщения в чате с RunoWallet.",
             "app_pending": "Mini App ещё в разработке.",
-            "support_pending": "Поддержка PiccoWallet — @" + (cfg.get("support_username") or SUPPORT_USERNAME),
+            "support_pending": "Поддержка RunoWallet — @" + (cfg.get("support_username") or SUPPORT_USERNAME),
         }
         api.call("answerCallbackQuery", {"callback_query_id": callback["id"],
                  "text": notices.get(callback.get("data"), "Неизвестная команда."), "show_alert": True})
@@ -180,7 +180,7 @@ def handle(api, update, cfg):
     if cmd in ("/start", "/wallet"):
         welcome(api, chat["id"], cfg)
     elif cmd == "/support":
-        args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки PiccoWallet:",
+        args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки RunoWallet:",
                 "reply_markup": {"inline_keyboard": [keyboard(cfg)["inline_keyboard"][1]]}}
         api.call("sendMessage", args)
 

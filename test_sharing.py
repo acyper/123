@@ -48,7 +48,7 @@ class SharingTests(unittest.TestCase):
                         content = params["result"]["input_message_content"]
                         self.assertEqual(content["parse_mode"], "HTML")
                         self.assertEqual(content["message_text"],
-                                         "PiccoWallet\n<code>@Alice_1</code>\n<code>"+own["address"]+"</code>")
+                                         "RunoWallet\n<code>@Alice_1</code>\n<code>"+own["address"]+"</code>")
                 finally:
                     conn.close()
                     server.shutdown()

@@ -505,7 +505,7 @@ function toggleBalances() {
 function receive() {
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
-  const messages = el("p", tr(adminView ? "ID кошелька PiccoWallet" : "Не отправляй на этот адрес средства из других сетей."), "muted small");
+  const messages = el("p", tr(adminView ? "ID кошелька RunoWallet" : "Не отправляй на этот адрес средства из других сетей."), "muted small");
   const buttons = el("div", undefined, "sheet-actions");
   buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
@@ -659,7 +659,7 @@ function showConfirmation(draft, preview) {
 function scan() {
   function fallback() {
     showSheet(tr("Скан QR"), [
-      el("p", tr("Выбери изображение с QR-кодом PiccoWallet или введи адрес вручную."), "muted"),
+      el("p", tr("Выбери изображение с QR-кодом RunoWallet или введи адрес вручную."), "muted"),
       qrUpload(), action(tr("Ввести адрес"), () => transferForm()),
     ]);
   }
@@ -668,12 +668,12 @@ function scan() {
     return;
   }
   try {
-    telegram.showScanQrPopup({ text: tr("Наведи камеру на QR-код PiccoWallet.") }, (value) => {
+    telegram.showScanQrPopup({ text: tr("Наведи камеру на QR-код RunoWallet.") }, (value) => {
       const address = value.trim();
       if (!/^(?:PiC[1-9A-HJ-NP-Za-km-z]{41}|PCW_[0-9A-F]{32})$/.test(address)) {
         telegram.closeScanQrPopup?.();
         showSheet(tr("Скан QR"), [
-          el("p", tr("В QR-коде нет адреса PiccoWallet."), "muted"),
+          el("p", tr("В QR-коде нет адреса RunoWallet."), "muted"),
           qrUpload(), action(tr("Повторить"), scan),
         ]);
         return true;

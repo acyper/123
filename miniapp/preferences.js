@@ -133,7 +133,7 @@ function enterPin(mode) {
     const changed=title.textContent!==titles[step];
     title.textContent = titles[step];
     status.textContent = error || ({
-      unlock:labelFor("Вход в PiccoWallet","Sign in to PiccoWallet"),
+      unlock:labelFor("Вход в RunoWallet","Sign in to RunoWallet"),
       current:labelFor("Подтверди смену кода","Confirm your current PIN"),
       new:labelFor("4 цифры для всех твоих кошельков","4 digits for all your wallets"),
       repeat:labelFor("Введи те же 4 цифры ещё раз","Enter the same 4 digits again")
