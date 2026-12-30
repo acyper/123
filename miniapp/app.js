@@ -1138,9 +1138,7 @@ function payoutSheet(kind,title){
   amount.placeholder="0.00";
   field.append(amount);
   if(kind==="sbp"){
-    region.size=3;
-    region.className="bank-list";
-    region.append(...["Сбер","Т-Банк","ВТБ","Альфа-Банк","Другой"].map(v=>new Option(v,v)));
+    region.append(new Option("",""));
   }
   if(kind==="card"){
     region.append(...[t("Украина","Ukraine"),t("Беларусь","Belarus"),t("Евросоюз","European Union")].map(v=>new Option(v,v)));
@@ -1226,7 +1224,21 @@ function payoutSheet(kind,title){
   box.refreshRates=calculate;
   box.append(asset.row,field,cost,receive,fee,hint);
   if(stars)box.append(recipient);
-  if(!stars){
+  if(kind==="sbp"){
+    const banks=el("fieldset",undefined,"bank-list");
+    banks.append(el("legend",t("Банк получателя","Receiving bank")));
+    for(const [name,id] of [["Сбер","111"],["Т-Банк","004"],["ВТБ","005"],["Альфа-Банк","008"],["Другой",""]]){
+      const row=el("label");
+      const choice=Object.assign(el("input"),{type:"radio",name:"bank",value:name});
+      region.append(new Option(name,name));
+      choice.oninput=()=>{region.value=name;};
+      const logo=id?Object.assign(el("img"),{src:"/payout/bank"+id,alt:"",width:30,height:30}):el("b","•••");
+      row.append(logo,el("span",id?name:t("Другой","Other")),choice);
+      banks.append(row);
+    }
+    box.append(banks);
+  }
+  if(kind==="card"){
     const destination=el("label",kind==="card"?t("Регион","Region"):t("Банк получателя","Receiving bank"));
     destination.append(region);
     box.append(destination);

@@ -54,6 +54,10 @@ STATIC = {
 }
 
 
+for bank in ("111", "004", "005", "008"):
+    STATIC[f"/payout/bank{bank}"] = (f"assets/payout/bank100000000{bank}.png",
+                                    "image/jpeg" if bank=="005" else "image/png")
+
 for mark in ("sbp", "card", "stars"):
     STATIC[f"/payout/{mark}.svg"] = (f"assets/payout/{mark}.svg", "image/svg+xml")
 
