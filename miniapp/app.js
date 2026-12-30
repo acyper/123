@@ -1,3 +1,4 @@
+const UI_VERSION = "11";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -587,7 +588,13 @@ function openWallet(wallet) {
 }
 
 function showSheet(title, content) {
-  $("#sheet-title").textContent = title;
+  const heading=$("#sheet-title");
+  heading.textContent=title;
+  if (title===tr("Админ-панель") && !$("#admin").hidden) {
+    const version=el("small","v"+UI_VERSION,"ui-version");
+    version.title=labelFor("Версия интерфейса","Interface version");
+    heading.append(version);
+  }
   sheetContent.replaceChildren(...content);
   sheetContent.scrollTop = 0;
   if (sheet.open && !reducedMotion.matches) {

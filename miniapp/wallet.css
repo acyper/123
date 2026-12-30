@@ -609,3 +609,8 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   .activity-value strong {font-size:14px}
   .activity+.activity::before {left:51px}
 }
+#sheet-title .ui-version {
+  display:inline-block;vertical-align:middle;margin-left:9px;padding:3px 8px;
+  color:#a5d9ff;background:#183754;border:1px solid #78caff36;border-radius:8px;
+  font-size:12px;line-height:1.25;font-weight:650;letter-spacing:0;font-variant-numeric:tabular-nums;
+}
