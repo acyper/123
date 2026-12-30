@@ -344,7 +344,7 @@ function drawHistory() {
     const meta=attempt.masked+" · "+date.toLocaleString(locale);
     const detail=action("",()=>showSheet(title,[
       el("strong",amount+" · "+state),el("p",meta),
-      el("p",labelFor("Для внешнего перевода нужна ручная проверка происхождения средств. Заявка на проверку не создана.","External transfers require a manual source-of-funds review. No review request was created.")),
+      el("p",labelFor("Для вашего перевода нужна ручная проверка происхождения средств.\nОбратитесь в поддержку.","Your transfer requires a manual source-of-funds review.\nContact support."),"review-instructions"),
       el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."))
     ]),"history-detail");
     detail.append(el("strong",title+" · "+amount),el("b",state,"review-stage stage-0"),el("span",meta));
