@@ -26,6 +26,7 @@ let wallets = [];
 let active;
 let data;
 let supportUrl = "";
+let adminView = false;
 let overviewVersion = 0;
 let balancesHidden = false;
 let sortByBalance = false;
@@ -508,7 +509,7 @@ function toggleBalances() {
 function receive() {
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
-  const messages = el("p", tr("Не отправляй на этот адрес средства из других сетей."), "muted small");
+  const messages = el("p", tr(adminView ? "ID кошелька PiccoWallet" : "Не отправляй на этот адрес средства из других сетей."), "muted small");
   const buttons = el("div", undefined, "sheet-actions");
   buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
@@ -553,10 +554,14 @@ function receive() {
 }
 
 
-const externalNotice=()=>labelFor("Этот адрес вне PiccoWallet. Переводы в другие сети недоступны.","This address is outside PiccoWallet. Transfers to other networks are unavailable.");
+function externalNotice() {
+  if (adminView) return tr("Адрес не поддерживается.");
+  return labelFor("Этот адрес вне PiccoWallet. Переводы в другие сети недоступны.","This address is outside PiccoWallet. Transfers to other networks are unavailable.");
+}
 
 function transferForm(recipient = "", draft) {
   const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
+  if (adminView) form.querySelector(".recipient-label").textContent = tr("Получатель");
   form.elements.recipient.value = recipient;
   form.elements.amount.pattern="[0-9]+([.,][0-9]{1,2})?";
   form.elements.currency.replaceChildren(...Object.keys(tokens).map((currency) => new Option(currency, currency)));
@@ -935,7 +940,7 @@ function updateCard() {
   $("#card-total").textContent = $("#total").textContent;
   $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
   $("#card-total").classList.toggle("long", $("#total").classList.contains("long"));
-  $("#card-note").textContent = [tr("Внутренний баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
+  $("#card-note").textContent = [tr(adminView ? "Баланс · Админ" : "Внутренний баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
 }
 
 $("#open-card").onclick = () => {
@@ -1007,7 +1012,18 @@ function finishLaunch() {
   });
 }
 
+// Presentation only. Server routes check the authenticated Telegram account.
+function setAdminView(enabled) {
+  adminView = enabled;
+  $("#balance-title").hidden = enabled;
+  $("#admin-balance-title").hidden = !enabled;
+  $("#admin").hidden = !enabled;
+  $("#admin").onclick = enabled ? () => adminPanel() : null;
+  updateCard();
+}
+
 async function start() {
+  setAdminView(false);
   announce(notice, tr("Загружаем кошельки…"));
   try {
     const mode = await request("/api/mode");
@@ -1023,11 +1039,8 @@ async function start() {
     supportUrl = mode.support_url || "";
     wallets = await request("/api/wallets");
     const access = request("/api/access").then(({ admin }) => {
-      for (const button of [$("#admin")]) {
-        button.hidden = !admin;
-        if (admin) button.onclick = () => adminPanel();
-      }
-    }).catch(() => { $("#admin").hidden = true; });
+      setAdminView(mode.demo === false && admin === true);
+    }).catch(() => setAdminView(false));
     if (preference("hidden","false") === "true" && !balancesHidden) toggleBalances();
     if (wallets.length) await openWallet(wallets[Number(preference("walletIndex","0"))] || wallets[0]);
     else showWelcome();

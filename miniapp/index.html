@@ -9,10 +9,10 @@
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/wallet.css?v=studio2">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=copy3"></script>
+  <script defer src="/language.js?v=staff1"></script>
   <script defer src="/controls.js?v=copy3"></script>
   <script defer src="/preferences.js?v=studio2"></script>
-  <script defer src="/app.js?v=copy3"></script>
+  <script defer src="/app.js?v=staff1"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -96,7 +96,9 @@
                 <path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/>
               </svg>
             </button>
-            <div class="total-head"><h2>Внутренний баланс</h2>
+            <div class="total-head">
+              <h2 id="balance-title">Внутренний баланс</h2>
+              <h2 id="admin-balance-title" hidden>Баланс · Админ</h2>
               <button type="button" id="visibility" class="icon-button visibility" aria-label="Скрыть баланс" aria-pressed="false" title="Скрыть баланс"><span class="icon i-eye" aria-hidden="true"></span></button>
               <select hidden id="denomination" aria-label="Валюта">
                 <option>USD</option><option>RUB</option><option>EUR</option><option>UAH</option><option>GBP</option><option>CNY</option>
@@ -223,7 +225,7 @@
   </template>
   <template id="transfer-template">
     <form class="transfer-form">
-      <label>Получатель в PiccoWallet<input name="recipient" maxlength="80" placeholder="@имя или адрес" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label><span class="recipient-label">Получатель в PiccoWallet</span><input name="recipient" maxlength="80" placeholder="@имя или адрес" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
       <label>Валюта<select name="currency" required></select></label>
       <label>Сумма<input name="amount" inputmode="decimal" maxlength="31" placeholder="0,00" required></label>
       <p class="notice" role="status"></p>
