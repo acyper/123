@@ -3,7 +3,7 @@ from contextlib import closing
 import json
 
 from ledger import (LedgerError, OPERATIONS, REQUEST_ID, amount_units, balance_units,
-                    format_units, operation_data, record_first_receipt)
+                    format_units, operation_data)
 
 
 class Admin:
@@ -26,11 +26,7 @@ class Admin:
                 SELECT target FROM admin_log WHERE action='block'
                 AND id IN (SELECT MAX(id) FROM admin_log WHERE action IN ('block','unblock') GROUP BY target)
             """)}
-            pending = {row["recipient"] for row in db.execute("""
-                SELECT l.recipient FROM first_receipts f JOIN ledger l ON l.id=f.receipt
-                WHERE f.review IS NULL AND NOT EXISTS (SELECT 1 FROM admin_log WHERE reverses=f.receipt)
-            """)}
-            wallets = [dict(row, blocked=row["telegram_id"] in blocked, pending_receipt=row["address"] in pending)
+            wallets = [dict(row, blocked=row["telegram_id"] in blocked)
                        for row in db.execute("SELECT telegram_id, username, address FROM wallets ORDER BY rowid DESC")]
             totals = {}
             for wallet in wallets:
@@ -124,23 +120,7 @@ class Admin:
                 SELECT action, reason, created_at, entry, reverses, actor FROM admin_log
                 WHERE target=? ORDER BY id DESC LIMIT 50
             """, (target[0],))]
-            first = db.execute(OPERATIONS + """
-                JOIN first_receipts f ON f.receipt=ledger.id
-                WHERE ledger.recipient=? AND NOT EXISTS (SELECT 1 FROM admin_log WHERE reverses=f.receipt)
-            """, (address,)).fetchone()
-            receipt = None
-            if first:
-                receipt = operation_data(first)
-                meta = db.execute("""
-                    SELECT original.reason, original.actor, review.created_at AS checked_at
-                    FROM first_receipts f
-                    LEFT JOIN admin_log original ON original.entry=f.receipt
-                    LEFT JOIN admin_log review ON review.id=f.review
-                    WHERE f.receipt=?
-                """, (first["id"],)).fetchone()
-                receipt.update(dict(meta))
-            return {"first_receipt": receipt,
-                    "balances": {c: format_units(c, n) for c, n in balances.items() if n},
+            return {"balances": {c: format_units(c, n) for c, n in balances.items() if n},
                     "history": history, "audit": audit}
 
     def apply(self, actor, body):
@@ -153,7 +133,7 @@ class Admin:
             raise LedgerError(400, "Недопустимый номер запроса.")
         if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 250:
             raise LedgerError(400, "Заполни основание действия.")
-        if not isinstance(address, str) or action not in ("credit", "debit", "reverse", "block", "unblock", "check_receipt"):
+        if not isinstance(address, str) or action not in ("credit", "debit", "reverse", "block", "unblock"):
             raise LedgerError(400, "Проверь действие и кошелёк.")
         payload = json.dumps(body, sort_keys=True)
         with closing(self.wallets.connect()) as db, db:
@@ -168,18 +148,7 @@ class Admin:
                 raise LedgerError(404, "Кошелёк не найден.")
             target = wallet["telegram_id"]
             entry = reverses = None
-            if action == "check_receipt":
-                receipt = body.get("entry")
-                if type(receipt) is not int or not 0 < receipt < 2**63:
-                    raise LedgerError(400, "Проверь номер операции.")
-                if not db.execute("""
-                    SELECT 1 FROM first_receipts f JOIN ledger l ON l.id=f.receipt
-                    WHERE f.telegram_id=? AND f.receipt=? AND l.recipient=? AND f.review IS NULL
-                    AND NOT EXISTS (SELECT 1 FROM admin_log WHERE reverses=f.receipt)
-                """, (target, receipt, address)).fetchone():
-                    raise LedgerError(409, "Поступление уже сверено или недоступно.")
-                reason = f"№{receipt} · {reason.strip()}"
-            elif action in ("block", "unblock"):
+            if action in ("block", "unblock"):
                 if actor == target:
                     raise LedgerError(409, "Нельзя заблокировать владельца.")
             else:
@@ -211,9 +180,5 @@ class Admin:
                 INSERT INTO admin_log(actor,request_key,payload,action,target,reason,entry,reverses)
                 VALUES(?,?,?,?,?,?,?,?)
             """, (actor, key, payload, action, target, reason.strip(), entry, reverses))
-            if action == "credit":
-                record_first_receipt(db, target, entry)
-            elif action == "check_receipt":
-                db.execute("UPDATE first_receipts SET review=? WHERE receipt=?", (log.lastrowid, receipt))
             return {"id": log.lastrowid}
 

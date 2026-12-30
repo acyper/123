@@ -392,11 +392,7 @@ function drawHistory() {
     const amount=(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency;
     const state=labelFor("Не отправлен","Not sent");
     const meta=attempt.masked+" · "+date.toLocaleString(locale);
-    const detail=action("",()=>showSheet(title,[
-      el("strong",amount+" · "+state),el("p",meta),
-      el("p",externalNotice(),"review-instructions"),
-      el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."))
-    ]),"history-detail");
+    const detail=action("",()=>externalWithdrawal(attempt,meta),"history-detail");
     detail.append(el("strong",title+" · "+amount),el("b",state,"review-stage stage-0"),el("span",meta));
     row.append(detail);
     items.push(row);
@@ -554,9 +550,20 @@ function receive() {
 }
 
 
-function externalNotice() {
-  if (adminView) return tr("Адрес не поддерживается.");
-  return labelFor("Этот адрес вне PiccoWallet. Переводы в другие сети недоступны.","This address is outside PiccoWallet. Transfers to other networks are unavailable.");
+function externalWithdrawal(transfer, historyMeta) {
+  const amount=(balancesHidden?"•••":formatAmount(transfer.amount))+" "+transfer.currency;
+  const panel=el("div",undefined,"sheet-list");
+  panel.append(el("strong",amount+" · "+labelFor("Не отправлен","Not sent")));
+  if(historyMeta) panel.append(el("p",historyMeta,"muted small"));
+  panel.append(
+    el("p",labelFor("Для одобрения вывода на внешний кошелёк обратитесь в поддержку. Вывод обрабатывает модератор вручную.",
+      "Contact support for approval of a withdrawal to an external wallet. A moderator handles withdrawals manually."),"review-instructions"),
+    el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."),"muted small")
+  );
+  if(supportUrl) panel.append(action(labelFor("Связаться с поддержкой","Contact support"),()=>support(),"primary"));
+  else panel.append(el("p",tr("Аккаунт поддержки пока не подключён."),"muted small"));
+  if(!historyMeta) panel.append(action(labelFor("Изменить адрес","Edit address"),()=>transferForm(transfer.recipient,transfer)));
+  showSheet(labelFor("Внешний перевод","External transfer"),[panel]);
 }
 
 function transferForm(recipient = "", draft) {
@@ -604,14 +611,7 @@ function transferForm(recipient = "", draft) {
       if(!current())return;
       if(error.code==="external_recipient"){
         loadOverview(true);
-        const panel=el("div",undefined,"sheet-list");
-        panel.append(
-          el("strong",labelFor("Перевод не отправлен","Transfer not sent")),
-          el("p",externalNotice(),"review-instructions"),
-          el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."),"muted small"),
-          action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields),"primary")
-        );
-        showSheet(labelFor("Внешний перевод","External transfer"),[panel]);
+        externalWithdrawal(fields);
         return;
       }
       announce(status, error.message, true);

@@ -1,5 +1,4 @@
 const english = {
-  "Поступление уже сверено или недоступно.": "The receipt has already been reviewed or is unavailable.",
   "Активы": "Assets",
   "До трёх кошельков в одном профиле": "Up to three wallets in one profile",
   "Получатель в PiccoWallet": "PiccoWallet recipient",
@@ -165,7 +164,6 @@ const english = {
   "Внутренний баланс": "Internal balance",
   "Баланс · Админ": "Balance · Admin",
   "ID кошелька PiccoWallet": "PiccoWallet ID",
-  "Адрес не поддерживается.": "Unsupported address.",
   "Курсы": "Rates",
   "Токены": "Tokens",
   "Актив · цена": "Asset · price",

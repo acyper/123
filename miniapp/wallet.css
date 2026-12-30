@@ -413,21 +413,8 @@ button {letter-spacing:inherit}
   font-size:13px;letter-spacing:-.02em;color:#a6bad1;background:none;border:0;border-radius:10px;padding:0 4px;min-height:36px;font-weight:540
 }
 .admin-tab[aria-pressed=true] {background:#223853;color:#d4ecff;box-shadow:0 1px 3px #01071654}
-.admin-scopes {gap:4px;flex-wrap:wrap}
-.admin-scopes .admin-tab {font-size:12px;min-height:34px;flex:auto;border-radius:17px;padding:0 7px;white-space:nowrap}
-.admin-row.pending-receipt:after {content:"●";color:#ffd27b;font-size:11px}
-.first-receipt {padding:10px 12px;border:1px solid #2d4056;border-radius:14px;background:#0e1929;font-size:13px;line-height:1.45}
-#sheet-content .first-receipt summary,.receipt-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0;color:#dcecff;font-weight:600}
-.first-receipt .review-stage {font-size:11px;white-space:nowrap}
-.first-receipt>:not(:first-child) {display:block;margin:7px 0 0}
-.first-receipt button.secondary {width:100%;font-size:13px;min-height:40px}
-.first-receipt .muted {font-size:12px}
-@media(max-height:640px) {
-  .receipt.with-review {gap:7px;padding-bottom:0}
-  .receipt.with-review small {margin-bottom:0}
-  .receipt.with-review code {padding:7px;font-size:12px}
-  .receipt.with-review>p {font-size:14px}
-}
+.admin-scopes {gap:6px}
+.admin-scopes .admin-tab {font-size:12px;min-height:32px;flex:none;border-radius:17px;padding:0 14px}
 .admin-scopes .admin-tab[aria-pressed=true] {background:#163450;color:#95d5ff}
 .admin-summary,.admin-reviews,.admin-detail,#sheet-content:has(>.admin-tabs) {font-size:13px;line-height:1.45}
 .admin-summary summary,#sheet-content:has(>.admin-tabs)>details summary {
@@ -467,7 +454,7 @@ button {letter-spacing:inherit}
 .admin-actions {gap:10px}
 @media(max-width:350px){
   .admin-tab {font-size:12px}
-  .admin-scopes .admin-tab {padding:0 4px;font-size:11px}
+  .admin-scopes .admin-tab {padding:0 11px}
   .admin-row,.admin-reviews summary strong {font-size:12px}
   .admin-row small,.admin-reviews .review-stage {font-size:10px}
 }

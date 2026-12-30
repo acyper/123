@@ -90,6 +90,7 @@ function qrUpload() {
 }
 
 const adminLabels = {
+  // Keep the label readable in audit logs from earlier versions.
   get check_receipt() { return labelFor("Сверка поступления","Receipt review"); },
   get credit() { return tr("Начислить"); },
   get debit() { return tr("Списать"); },
@@ -143,15 +144,12 @@ async function adminPanel(saved={}) {
     const list=el("div",undefined,"admin-list");
     const more=action(tr("Показать ещё"),()=>{limit+=40;filter();});
     let limit=saved.limit||40, scope=saved.scope||0;
-    const pending=result.wallets.filter(w=>w.pending_receipt).length;
-    const scopes=adminTabs([labelFor("Все","All"),labelFor("Мои","Mine"),labelFor("Блокировки","Blocked"),
-      labelFor("Сверка ","Review ")+pending],i=>{scope=i;limit=40;filter();},scope);
+    const scopes=adminTabs([labelFor("Все","All"),labelFor("Мои","Mine"),labelFor("Блокировки","Blocked")],i=>{scope=i;limit=40;filter();},scope);
     scopes.className="admin-scopes";
     function filter(){
       const term=search.value.trim().replace(/^@/,"").toLowerCase();
       const matches=(scope===1?mine:result.wallets).filter(w=>
-        (scope!==2||w.blocked)&&(scope!==3||w.pending_receipt)&&
-        [w.username,w.address,String(w.telegram_id)].some(v=>v.toLowerCase().includes(term)));
+        (scope!==2||w.blocked)&&[w.username,w.address,String(w.telegram_id)].some(v=>v.toLowerCase().includes(term)));
       list.replaceChildren();
       for(const wallet of matches.slice(0,limit)){
         const row=action("",()=>{
@@ -160,11 +158,10 @@ async function adminPanel(saved={}) {
         },"admin-row");
         row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id));
         if(wallet.blocked)row.classList.add("blocked");
-        if(wallet.pending_receipt)row.classList.add("pending-receipt");
         list.append(row);
       }
       more.hidden=matches.length<=limit;
-      if(!matches.length)list.append(el("p",scope===3&&!term?labelFor("Нет поступлений для сверки","No receipts to review"):tr("Кошельки не найдены."),"muted"));
+      if(!matches.length)list.append(el("p",tr("Кошельки не найдены."),"muted"));
     }
     search.oninput=()=>{limit=40;filter();};
     filter();
@@ -343,22 +340,6 @@ async function adminWallet(wallet, owner, backToList) {
     function manage(kind, operation) {
       adminForm(wallet, owner, kind, operation, backToList);
     }
-    const receipt=info.first_receipt;
-    if(receipt){
-      const card=el("details",undefined,"first-receipt");
-      card.open=!receipt.checked_at;
-      const summary=el("summary",labelFor("Первое поступление","First receipt"));
-      summary.append(reviewReceiptBadge(receipt.checked_at));
-      const amount=balancesHidden?"•••":formatAmount(receipt.amount);
-      card.append(summary,el("strong",amount+" "+receipt.currency+" · №"+receipt.id),
-        el("small",new Date(receipt.created_at).toLocaleString(locale),"muted"),
-        el("p",receipt.from?tr("Отправитель")+" · @"+receipt.from:
-          tr("Начисление")+" · "+tr("Администратор · ")+receipt.actor));
-      if(receipt.reason)card.append(el("p",tr("Основание · ")+receipt.reason,"muted"));
-      if(receipt.checked_at)card.append(el("small",new Date(receipt.checked_at).toLocaleString(locale),"muted"));
-      else card.append(action(labelFor("Сверить источник","Review source"),()=>manage("check_receipt",receipt)));
-      box.append(card);
-    }
     const tools=el("div",undefined,"admin-actions");
     tools.append(action(tr("Начислить"),()=>manage("credit"),"primary"),action(tr("Списать"),()=>manage("debit")));
     box.append(tools);
@@ -425,7 +406,7 @@ function adminForm(wallet, owner, kind, entry, backToList) {
     amount.maxLength = 31;
   }
   if (entry) form.append(el("p", "№" + entry.id + " · " + formatAmount(entry.amount) + " " + entry.currency));
-  const reason = field(kind==="check_receipt"?labelFor("Что удалось подтвердить","What you verified"):tr("Основание"));
+  const reason = field(tr("Основание"));
   reason.maxLength = 250;
   const submit = el("button", tr("Проверить"), "primary");
   form.append(submit, action(tr("Назад"), () => adminWallet(wallet, owner, backToList)));

@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from admin import Admin
-from ledger import Ledger, LedgerError
+from ledger import ExternalRecipient, Ledger, LedgerError
 from miniapp import Wallets
 
 
@@ -23,61 +23,32 @@ class AdminTests(unittest.TestCase):
         return dict(action=kind, address=address, reason="test", request_id=uuid4().hex,
                     currency="USDT", amount="10", **extra)
 
-    def test_first_receipt_across_wallets_is_audited_once(self):
-        extra = self.wallets.create(456, "Bob_22_2")["address"]
+    def test_incoming_funds_available_without_review(self):
         self.admin.apply(123, self.payload("credit", self.first))
-        key = uuid4().hex
-        args = (123, self.first, self.other, "USDT", "3", key)
-        entry = self.ledger.transfer(*args)
-        self.assertEqual(self.ledger.transfer(*args), entry)
-        self.ledger.transfer(456, self.other, extra, "USDT", "1", uuid4().hex)
-        self.admin.apply(123, self.payload("credit", extra))
-        pending = [w["address"] for w in self.admin.dashboard(123)["wallets"]
-                   if w["telegram_id"] == 456 and w["pending_receipt"]]
-        self.assertEqual(pending, [self.other])
-        first = self.admin.details(123, self.other)["first_receipt"]
-        self.assertEqual(first["from"], "Alice_1")
-        self.assertIsNone(self.admin.details(123, extra)["first_receipt"])
-        self.assertNotIn("receipt_review", self.ledger.overview(123, self.first)["history"][0])
+        for value in ("2.50", "1.25"):
+            self.ledger.transfer(123, self.first, self.other, "USDT", value, uuid4().hex)
+        received = self.ledger.overview(456, self.other)
+        self.assertEqual(received["balances"]["USDT"], "3.75")
+        for op in received["history"]:
+            self.assertNotIn("receipt_review", op)
+        self.ledger.transfer(456, self.other, self.first, "USDT", "3.75", uuid4().hex)
+        self.assertEqual(self.ledger.overview(456, self.other)["balances"]["USDT"], "0")
+
+    def test_external_address_never_debits_or_reserves_funds(self):
+        self.admin.apply(123, self.payload("credit", self.other))
         before = self.ledger.overview(456, self.other)
-        self.assertEqual(before["history"][-1]["receipt_review"], "pending")
-        payload = self.payload("check_receipt", self.other, entry=entry["id"])
-        for actor, body in [(456, payload), (123, dict(payload, address=extra)),
-                            (123, dict(payload, entry=True)), (123, dict(payload, reason=" "))]:
-            with self.assertRaises(LedgerError):
-                self.admin.apply(actor, body)
-        result = self.admin.apply(123, payload)
-        self.assertEqual(result, self.admin.apply(123, payload))
-        with self.assertRaises(LedgerError):
-            self.admin.apply(123, dict(payload, request_id=uuid4().hex))
-        before["history"][-1]["receipt_review"] = "checked"
-        self.assertEqual(Ledger(self.wallets).overview(456, self.other), before)
-        details = self.admin.details(123, self.other)
-        self.assertTrue(details["first_receipt"]["checked_at"])
-        self.assertEqual(details["audit"][0]["action"], "check_receipt")
-        self.assertFalse(any(w["pending_receipt"] for w in self.admin.dashboard(123)["wallets"]
-                             if w["telegram_id"] == 456))
-
-    def test_first_admin_credit_and_reversal(self):
-        self.admin.apply(123, self.payload("credit", self.other))
-        receipt = self.admin.details(123, self.other)["first_receipt"]
-        self.assertEqual((receipt["actor"], receipt["reason"]), (123, "test"))
-        row = self.ledger.overview(456, self.other)["history"][0]
-        self.assertNotIn("reason", row)
-        self.assertNotIn("actor", row)
-        self.admin.apply(123, self.payload("reverse", self.other, entry=receipt["id"]))
-        self.assertIsNone(self.admin.details(123, self.other)["first_receipt"])
-        self.assertFalse(any(w["pending_receipt"] for w in self.admin.dashboard(123)["wallets"]))
-        self.assertNotIn("receipt_review", self.ledger.overview(456, self.other)["history"][-1])
-        with self.assertRaises(LedgerError):
-            self.admin.apply(123, self.payload("check_receipt", self.other, entry=receipt["id"]))
-
-    def test_no_retroactive_first_receipt(self):
-        from contextlib import closing
-        with closing(self.wallets.connect()) as db, db:
-            db.execute("INSERT INTO ledger(recipient,currency,units) VALUES(?, 'USDT', '1')", (self.other,))
-        self.admin.apply(123, self.payload("credit", self.other))
-        self.assertIsNone(self.admin.details(123, self.other)["first_receipt"])
+        args = (456, self.other, "external_wallet_example", "USDT", "10")
+        with self.assertRaises(ExternalRecipient):
+            self.ledger.preview(*args)
+        with self.assertRaises(ExternalRecipient):
+            self.ledger.transfer(*args, uuid4().hex)
+        self.assertEqual(self.ledger.overview(456, self.other), before)
+        debit = self.payload("debit", self.other)
+        result = self.admin.apply(123, debit)
+        self.assertEqual(result, self.admin.apply(123, debit))
+        after = self.ledger.overview(456, self.other)
+        self.assertEqual(after["balances"]["USDT"], "0")
+        self.assertEqual(len(after["history"]), len(before["history"]) + 1)
 
     def test_journal(self):
         with self.assertRaises(LedgerError):
