@@ -15,9 +15,9 @@ from wallet_api import configured_api
 def build_service(env):
     api = configured_api(env)
     token = env["BOT_TOKEN"]
-    owner = int(env["ADMIN_ID"] if api else (env.get("ADMIN_ID") or "861993183"))
+    owner = int(env.get("ADMIN_TG_ID") or env.get("ADMIN_ID") or (0 if api else "861993183"))
     if not 0 < owner < 2**52:
-        raise ValueError("Invalid ADMIN_ID")
+        raise ValueError("Invalid ADMIN_TG_ID")
     domain = (env.get("DOMAIN") or "bot-1798636335-5992-acyper.bothost.tech").strip()
     if api and not env.get("DOMAIN", "").strip():
         raise ValueError("Set DOMAIN for this bot")
@@ -25,7 +25,7 @@ def build_service(env):
     if not bot.valid_app(url):
         raise ValueError("Invalid DOMAIN")
     support = bot.SUPPORT_USERNAME
-    cfg = dict(token=token, test_owner=owner, admin_id=owner, support_username=support,
+    cfg = dict(token=token, test_owner=None if api else owner, admin_id=owner, support_username=support,
                mini_app_url=url, account_api=api)
     logging.debug("Account source: %s", "HTTPS" if api else "SQLite")
     wallets = None
@@ -36,7 +36,7 @@ def build_service(env):
         volume.mkdir(parents=True, exist_ok=True)
         wallets = Wallets(volume / "runo-test.sqlite3")
     handler = make_handler(wallets, token, trial=api is None, support=support,
-                           owner=owner, test_owner=owner, account_api=api)
+                           owner=owner, test_owner=None if api else owner, account_api=api)
     if wallets is not None:
         notifications.install(wallets)
     return cfg, handler, wallets

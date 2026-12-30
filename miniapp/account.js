@@ -45,8 +45,7 @@ function renderStatus(row, newlyCreated=false) {
   const processing=row.status==="pending" || row.status==="processing";
   check.hidden=!processing;
   let text=states.get(row.status);
-  if (newlyCreated && row.status==="processing") text="Заявка на вывод принята. Вывод обрабатывает оператор";
-  if (newlyCreated && row.status==="pending") text="Заявка на вывод принята. В обработке";
+  if (newlyCreated && processing) text="Заявка принята. Вывод обрабатывает оператор";
   message(text+(row.updated_at?" · "+fmtTime.format(new Date(row.updated_at)):""), row.status);
 }
 
@@ -59,7 +58,7 @@ async function refreshStatus(id) {
     renderStatus(row);
     if (check.hidden) await refresh();
   } catch {
-    message("Статус заявки сейчас недоступен.","error");
+    message("Сервис временно недоступен","error");
     check.hidden=false;
   } finally {checking=check.disabled=false;validate();}
 }
@@ -123,7 +122,7 @@ async function refresh() {
     node("locked").textContent="";
     node("operations").replaceChildren();
     node("error").textContent=error.status===401||error.status===403?
-      error.message:"Данные счёта недоступны. Попробуй обновить.";
+      error.message:"Сервис временно недоступен";
   } finally {loading=reload.disabled=false;validate();}
 }
 
@@ -144,11 +143,11 @@ form.onsubmit=async event=>{
     form.reset();
     renderStatus(row,true);
   } catch(error) {
-    if (error.status===400 || error.status===422) {
+    if (error.status===400 || error.status===422 || error.status===409) {
       pending=null;
       message(error.message,"error");
     } else {
-      message("Приём заявки не подтверждён. Проверь историю перед повтором.","error");
+      message("Сервис временно недоступен","error");
     }
   } finally {
     busy=false;

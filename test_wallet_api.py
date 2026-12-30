@@ -98,11 +98,17 @@ class AccountTests(unittest.TestCase):
 
     def test_withdrawal_statuses_and_owner(self):
         for state in ("pending", "processing", "paid", "rejected"):
-            replies = [BALANCE, dict(RECEIPT, status=state)]
+            replies = [dict(RECEIPT, user_id=123, status=state)]
             with patch.object(self.api, "_send", side_effect=replies):
                 self.assertEqual(self.api.status(123, "wd_10001")["status"], state)
+        with patch.object(self.api, "_send", side_effect=[RECEIPT, BALANCE, dict(items=[])]):
+            with self.assertRaises(ServiceError):
+                self.api.status(123, "wd_10001")
+        with patch.object(self.api, "_send", side_effect=[
+                RECEIPT, BALANCE, dict(items=[dict(TX, type="withdrawal", withdrawal_id="wd_10001")])]):
+            self.assertEqual(self.api.status(123, "wd_10001")["status"], "processing")
         for change in [dict(status="closed"), dict(withdrawal_id="wd_2"), dict(user_id=124)]:
-            with patch.object(self.api, "_send", side_effect=[BALANCE, dict(RECEIPT, **change)]):
+            with patch.object(self.api, "_send", side_effect=[dict(RECEIPT, **change)]):
                 with self.assertRaises(ServiceError):
                     self.api.status(123, "wd_10001")
 
@@ -157,7 +163,6 @@ class AccountTests(unittest.TestCase):
                         conn.close()
                 with patch.object(api, "_send", side_effect=[BALANCE,dict(items=[TX])]) as send:
                     self.assertEqual(get("/api/account", "")[0], 401)
-                    self.assertEqual(get("/api/account", signature(456))[0], 403)
                     self.assertEqual(get("/api/account", signature(123,4000))[0], 401)
                     for path in ("/api/pin", "/api/mode", "/api/admin/wallets", "/api/wallets"):
                         self.assertEqual(get(path, signature(123))[0], 404)
@@ -166,8 +171,17 @@ class AccountTests(unittest.TestCase):
                     self.assertEqual(status, 200)
                     self.assertNotIn(b"fixture-api", payload)
                     self.assertEqual(json.loads(payload)["available"], "150.00")
+                self.assertIsNone(cfg["test_owner"])
+                with patch.object(api, "_send", side_effect=[dict(BALANCE, user_id=456), dict(items=[])]) as send:
+                    self.assertEqual(get("/api/account", signature(456))[0], 200)
+                    self.assertEqual([c.args[0] for c in send.call_args_list],
+                                     ["/v1/wallet/balance?user_id=456", "/v1/wallet/transactions?user_id=456"])
+                with patch.object(api, "_send", return_value=BALANCE):
+                    self.assertEqual(get("/api/account", signature(456))[0], 403)
                 with patch.object(api, "_send", side_effect=ServiceError(503)):
-                    self.assertEqual(get("/api/account", signature(123))[0], 503)
+                    status, payload = get("/api/account", signature(456))
+                    self.assertEqual(status, 503)
+                    self.assertEqual(json.loads(payload), {"error": "Сервис временно недоступен"})
                 tg = Mock()
                 with patch.object(api, "_send", return_value=BALANCE):
                     bot.handle(tg, {"message":{"chat":{"type":"private","id":123},"text":"/balance"}}, cfg)

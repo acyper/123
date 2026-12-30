@@ -269,8 +269,6 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 return self.respond(200, (ROOT / filename).read_bytes(), mime)
             if account_api is not None:
                 actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
-                if actor != owner:
-                    raise RequestError(403, "Доступ к счёту ограничен.")
                 if self.command == "GET" and self.path == "/api/account":
                     return self.respond(200, account_api.overview(actor))
                 if self.command == "POST" and self.path == "/api/withdrawals":

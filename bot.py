@@ -203,7 +203,7 @@ def handle(api, update, cfg):
             row = cfg["account_api"].balance(chat["id"])
             text = f"Баланс · {row['available']} {row['currency']}\nЗарезервировано · {row['locked']} {row['currency']}"
         except ServiceError:
-            text = "Баланс сейчас недоступен. Попробуй позже."
+            text = "Сервис временно недоступен"
         api.call("sendMessage", {"chat_id": chat["id"], "text": text})
     elif cmd == "/support":
         args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки RunoWallet:",

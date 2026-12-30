@@ -1,4 +1,4 @@
-"""Single-owner HTTPS adapter. No local accounting, credentials or response bodies in logs."""
+"""Telegram account HTTPS adapter. No local accounting, credentials or response bodies in logs."""
 from datetime import datetime
 import hashlib
 from http.client import HTTPException, HTTPSConnection
@@ -17,7 +17,7 @@ LIMIT = 1024 * 1024
 
 
 class ServiceError(Exception):
-    def __init__(self, status=502, message="Сервис временно недоступен."):
+    def __init__(self, status=502, message="Сервис временно недоступен"):
         super().__init__(message)
         self.status = status
 
@@ -167,10 +167,13 @@ class WalletAPI:
         return {"withdrawal_id": identifier(row.get("withdrawal_id")), "status": state}
 
     def status(self, actor, withdrawal_id):
-        self.balance(actor)  # Only this token's owner can use the user-scoped status endpoint.
         row = self._send("/v1/withdrawals/" + identifier(withdrawal_id))
         result = self._withdrawal(actor, row)
         check(result["withdrawal_id"] == withdrawal_id)
+        if "user_id" not in row:
+            history = self.overview(actor)["items"]
+            if not any(item.get("withdrawal_id") == withdrawal_id for item in history):
+                raise ServiceError(404, "Запись недоступна.")
         result["updated_at"] = timestamp(row.get("updated_at"))
         return result
 
