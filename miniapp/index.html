@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#090d15">
   <title>RunoWallet</title>
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/app.css?v=runo3">
+  <link rel="stylesheet" href="/app.css?v=runo4">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=runo3">
+  <link rel="stylesheet" href="/wallet.css?v=runo4">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=runo3"></script>
-  <script defer src="/controls.js?v=runo3"></script>
-  <script defer src="/preferences.js?v=runo3"></script>
-  <script defer src="/app.js?v=runo3"></script>
+  <script defer src="/language.js?v=runo4"></script>
+  <script defer src="/controls.js?v=runo4"></script>
+  <script defer src="/preferences.js?v=runo4"></script>
+  <script defer src="/app.js?v=runo4"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -97,7 +97,7 @@
               </svg>
             </button>
             <div class="total-head">
-              <h2 id="balance-title">Внутренний баланс</h2>
+              <h2 id="balance-title">Баланс</h2>
               <h2 id="admin-balance-title" hidden>Баланс · Админ</h2>
               <button type="button" id="visibility" class="icon-button visibility" aria-label="Скрыть баланс" aria-pressed="false" title="Скрыть баланс"><span class="icon i-eye" aria-hidden="true"></span></button>
               <select hidden id="denomination" aria-label="Валюта">
@@ -145,7 +145,7 @@
           <ul id="history" class="history-list"></ul>
         </section>
         <section class="page-section" id="screen-exchange" aria-labelledby="exchange-title" hidden>
-          <h2 id="exchange-title">Выводы</h2>
+          <h2 id="exchange-title">Вывод</h2>
           <p class="review-context">Здесь можно подать заявку на рассмотрение. Её статус не подтверждает зачисление.</p>
           <div class="sheet-list" id="payouts"></div>
         </section>
@@ -160,7 +160,7 @@
     <nav id="navigation" class="bottom-nav" aria-label="Разделы RunoWallet" hidden>
       <button data-screen="wallet" type="button" aria-current="page"><span class="icon i-wallet" aria-hidden="true"></span>Кошелёк</button>
       <button data-screen="history" type="button"><span class="icon i-history" aria-hidden="true"></span>История</button>
-      <button data-screen="exchange" type="button"><span class="icon i-arrow-up-right" aria-hidden="true"></span>Выводы</button>
+      <button data-screen="exchange" type="button"><span class="icon i-arrow-up-right" aria-hidden="true"></span>Вывод</button>
       <button data-screen="services" type="button"><span class="icon i-layout-grid" aria-hidden="true"></span>Сервисы</button>
     </nav>
   </div>

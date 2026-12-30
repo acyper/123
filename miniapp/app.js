@@ -382,7 +382,7 @@ function drawHistory() {
     const date=new Date(r.created.replace(" ","T")+"Z");
     row.dataset.time=date.getTime();
     row.append(el("strong",reviewText(r)),reviewStage(r.state),el("span",
-      labelFor("Рассмотрение заявки","Request review")+" · "+date.toLocaleString(locale)));
+      (r.state === 1 ? labelFor("Вывод обрабатывает оператор","An operator is processing your withdrawal") : labelFor("Заявка на вывод","Withdrawal request"))+" · "+date.toLocaleString(locale)));
     items.push(row);
   }
   for(const attempt of data?.attempts||[]){
@@ -935,7 +935,7 @@ function updateCard() {
   $("#card-total").textContent = $("#total").textContent;
   $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
   $("#card-total").classList.toggle("long", $("#total").classList.contains("long"));
-  $("#card-note").textContent = [tr(adminView ? "Баланс · Админ" : "Внутренний баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
+  $("#card-note").textContent = [tr(adminView ? "Баланс · Админ" : "Баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
 }
 
 $("#open-card").onclick = () => {

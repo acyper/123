@@ -232,7 +232,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                     payload["code"] = error.code
                 self.respond(error.status, payload)
             except sqlite3.Error:
-                logging.exception("Ошибка базы данных")
+                logging.error("Database operation failed")
+                logging.debug("Database diagnostics", exc_info=True)
                 self.respond(503, {"error": "Кошелёк временно недоступен. Попробуй ещё раз."})
 
         def route(self):

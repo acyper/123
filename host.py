@@ -1,4 +1,5 @@
 """Single replica, persistent volume. Polling enabled only at cutover."""
+import logging
 import os
 import threading
 import time
@@ -11,6 +12,7 @@ from miniapp import Wallets, make_handler
 
 
 def main():
+    logging.basicConfig(level=logging.DEBUG if os.getenv("DEBUG", "").lower() == "true" else logging.INFO)
     volume = Path(os.environ.get("DATA_DIR", "/app/data"))
     volume.mkdir(parents=True, exist_ok=True)
     if not volume.is_absolute():
@@ -38,7 +40,8 @@ def main():
                     bot.run(cfg)
                     return
                 except Exception as error:
-                    print(f"Bot stopped: {error}. Retrying in 10 seconds.", flush=True)
+                    logging.error("Bot stopped (%s), retry in 10s", type(error).__name__)
+                    logging.debug("Startup error code: %s", getattr(error, "code", None))
                     time.sleep(10)
 
         if os.environ.get("ENABLE_POLLING", "1") == "1":
