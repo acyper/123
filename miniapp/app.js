@@ -291,7 +291,7 @@ async function reviewAdmin(body){
     filter.onchange=render;
     render();
     showSheet(labelFor("Заявки","Requests"),[action(tr("К панели"),adminPanel),filter,
-      el("p",labelFor("Статусы относятся к рассмотрению заявки. Выплаты не подключены.","Review status only. Payouts unavailable."),"muted"),box]);
+      el("p",labelFor("Завершение рассмотрения не подтверждает выплату.","Closing a review does not confirm payment."),"muted"),box]);
     if(body)loadOverview(true);
   }catch(e){showSheet("Заявки",[el("p",e.message)]);}
 }
@@ -307,6 +307,7 @@ function drawHistory() {
     const description = operation.swap ? tr("Обмен") : party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
     const date = new Date(operation.created_at).toLocaleString(locale);
     const row = el("li");
+    row.dataset.time=Date.parse(operation.created_at);
     const detail = action("",()=>transactionDetail(operation), "history-detail");
     const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : operation.swap?labelFor("Завершено","Completed"):"";
     const meta=el("span",[description,date].join(" · "));
@@ -315,11 +316,15 @@ function drawHistory() {
     row.append(detail);
     return row;
   });
-  for(const r of [...(data?.reviews||[])].reverse()){
+  for(const r of data?.reviews||[]){
     const row=el("li");
-    row.append(el("strong",reviewText(r)),reviewStage(r.state),el("span",new Date(r.created.replace(" ","T")+"Z").toLocaleString(locale)+labelFor(" · Рассмотрение без выплаты"," · Review only, no payout")));
-    items.unshift(row);
+    const date=new Date(r.created.replace(" ","T")+"Z");
+    row.dataset.time=date.getTime();
+    row.append(el("strong",reviewText(r)),reviewStage(r.state),el("span",
+      labelFor("Рассмотрение заявки","Request review")+" · "+date.toLocaleString(locale)));
+    items.push(row);
   }
+  items.sort((a,b)=>Number(b.dataset.time)-Number(a.dataset.time));
   if(converting.has(active?.address)) items.unshift(el("li",converting.get(active.address),"estimate"));
   $("#history").replaceChildren(...items);
   $("#empty-history").hidden = !data || items.length > 0;
@@ -1154,7 +1159,7 @@ function payoutSheet(kind,title){
   hint.className="review-hint";
   hint.setAttribute("role","status");
   let count=0n;
-  const note=t("Заявка на рассмотрение без списания. Выплаты пока недоступны.","Review only. No debit or payout.");
+  const note=t("Заявку проверит модератор. При отправке баланс не изменится.","A moderator will review your request. Submitting it leaves your balance unchanged.");
   const key=crypto.randomUUID();
   const submit=action(t("Оставить заявку","Request review"),async()=>{
     if(!calculate()) return;
@@ -1165,7 +1170,7 @@ function payoutSheet(kind,title){
         destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key});
       loadOverview(true);
       if(box.isConnected && sheet.open)showSheet(t("Заявка отправлена","Request submitted"),[
-        el("p",t("Статус доступен в истории. Модератор проверит возможность выплаты. Средства не списаны.","Track the review in History. No funds debited.")),
+        el("p",t("Следите за рассмотрением в истории. Выплату нужно проверить по факту зачисления.","Track the review in History. Verify receipt in the destination account.")),
         action(tr("Поддержка"),support,"primary")]);
     }catch(e){announce(hint,e.message,true);submit.disabled=false;}
   },"primary");
@@ -1261,4 +1266,3 @@ for(const [kind,title,desc] of [
   button.append(badge,label,el("span","›"));
   $("#payouts").append(button);
 }
-$("#payouts").append(el("small",labelFor("Предварительный расчёт. Автоматические выплаты недоступны.","Estimates only. Automated payouts unavailable.")));

@@ -344,7 +344,7 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                     if not db.execute("SELECT id FROM reviews WHERE address=? AND key=?",(address,key)).fetchone():
                         if db.execute("SELECT count(*) FROM reviews WHERE address=? AND state<2",(address,)).fetchone()[0]>=5:
                             raise RequestError(409,"Уже есть пять открытых заявок.")
-                        db.execute("INSERT INTO reviews(address,kind,currency,amount,destination,key) VALUES(?,?,?,?,?,?)",
+                        db.execute("INSERT INTO reviews(address,kind,currency,amount,destination,key,created) VALUES(?,?,?,?,?,?,strftime('%Y-%m-%d %H:%M:%f','now'))",
                                    (address,kind,currency,amount,dest,key))
                 return self.respond(200, {"ok":True})
             if self.command == "POST" and self.path in ("/api/swap", "/api/swap/preview"):
