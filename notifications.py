@@ -6,7 +6,7 @@ from html import escape
 import time
 
 import bot
-from ledger import PRECISION, format_units
+from ledger import PRECISION
 from market import usd_prices
 
 
@@ -47,10 +47,19 @@ def qualifies(code, units):
     return units * 10 * asset * b >= scale * ton * a
 
 
+def display_units(code, units):
+    value = int(units)
+    scale = 10 ** PRECISION[code]
+    if 0 < value * 100 < scale:
+        return "&lt; 0,01"
+    cents = (value * 100 + scale // 2) // scale
+    return f"{cents // 100},{cents % 100:02d}".rstrip("0").rstrip(",")
+
+
 def receipt(row, app_url):
     if row["swap_credit"] is not None:
-        paid = format_units(row["currency"], int(row["units"])).replace(".", ",")
-        received = format_units(row["swap_currency"], int(row["swap_units"])).replace(".", ",")
+        paid = display_units(row["currency"], row["units"])
+        received = display_units(row["swap_currency"], row["swap_units"])
         stamp = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
         local = stamp.astimezone(timezone(timedelta(hours=3)))
         text = "<b>Обмен валют</b>\n<b>−{} {} → +{} {}</b>\n\n{} МСК".format(
@@ -69,7 +78,7 @@ def receipt(row, app_url):
     else:
         title = "Перевод отправлен" if outgoing else "Перевод получен"
     sign = "" if own else "−" if outgoing else "+"
-    amount = format_units(row["currency"], int(row["units"])).replace(".", ",")
+    amount = display_units(row["currency"], row["units"])
     currency = "GRAM (TON)" if row["currency"] == "GRAM" else row["currency"]
     lines = [f"<b>{title}</b>", f"<b>{sign}{amount} {currency}</b>", ""]
     for label, name in (("От кого", row["sender_name"]), ("Кому", row["receiver_name"])):

@@ -673,6 +673,10 @@ main:has(#pin-panel:not([hidden])) { padding-bottom:12px; }
 .stage-0 {color:#ffd27b;background:#ffbc3117}
 .stage-1 {color:#87ceff;background:#419aff20}
 .stage-2 {color:#58e5a1;background:#39cb8917}
+.external-delay p {margin:4px 0 10px;line-height:1.45}
+.delay-track {height:5px;border-radius:8px;overflow:hidden;background:#293f55}
+.delay-track div {height:100%;transform-origin:left;background:linear-gradient(90deg,#389cff,#96ecff);border-radius:8px}
+.external-delay small {font-variant-numeric:tabular-nums;margin:0 0 9px}
 .swap-done {color:#58e5a1}
 .sheet-list .review-hint[data-error="true"] {color:#ff737f;font-weight:600}
 .bank-list {margin:0;padding:0;border:0;min-width:0}

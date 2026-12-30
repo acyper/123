@@ -90,8 +90,8 @@ function transactionDetail(op) {
   box.append(sum,el("p",op.reversed ? tr("Отменена") : tr("Выполнено")),
     el("small",new Date(op.created_at).toLocaleString(locale)+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone));
   if (op.received) {
-    box.append(el("strong","+"+(balancesHidden?"••••":op.received)+" "+op.target),
-      el("p",tr("Комиссия")+" · "+(balancesHidden?"••••":op.fee)+" "+op.currency));
+    box.append(el("strong","+"+(balancesHidden?"••••":formatAmount(op.received))+" "+op.target),
+      el("p",tr("Комиссия")+" · "+(balancesHidden?"••••":formatAmount(op.fee))+" "+op.currency));
     showSheet(title,[box]);
     return;
   }

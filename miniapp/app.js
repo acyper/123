@@ -87,7 +87,16 @@ async function request(path, body) {
 
 function formatAmount(amount) {
   if (amount === undefined) return "—";
-  const [whole, fraction] = amount.split(".");
+  const raw=String(amount);
+  if(!/^-?\d+(?:\.\d*)?$/.test(raw))return "—";
+  const [integer, decimals=""]=raw.replace(/^-/,"").split(".");
+  const parts=decimals.padEnd(3,"0");
+  const units=BigInt(integer)*100n+BigInt(parts.slice(0,2));
+  const sign=raw.startsWith("-")?"−":"";
+  if(!units && /[1-9]/.test(decimals))return sign+"< "+(isEnglish?"0.01":"0,01");
+  const cents=units+BigInt(parts[2]>="5");
+  const whole=sign+String(cents/100n);
+  const fraction=String(cents%100n).padStart(2,"0").replace(/0+$/,"");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
   return fraction ? grouped + (isEnglish ? "." : ",") + fraction : grouped;
 }
@@ -141,8 +150,9 @@ function unitPrice(code, base = "USD") {
   const divisor = base === "USD" ? 1 : Number(quote(base)?.price);
   if (!divisor) return tr("Нет курса");
   const price = Number(rate.price)/divisor;
-  return price.toLocaleString(locale, {style:"currency",currency:base,currencyDisplay:"narrowSymbol",
-    minimumFractionDigits:2, maximumFractionDigits:price < 10 ? 8 : 2
+  const tiny=price>0 && price<0.01;
+  return (tiny?"< ":"")+(tiny?0.01:price).toLocaleString(locale, {style:"currency",currency:base,currencyDisplay:"narrowSymbol",
+    minimumFractionDigits:2, maximumFractionDigits:2
   });
 }
 
@@ -266,7 +276,7 @@ function reviewStage(state){
 }
 function reviewText(r){
   return [r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
-    balancesHidden?"•••":r.amount+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
+    balancesHidden?"•••":formatAmount(r.amount)+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
 }
 async function reviewAdmin(body){
   try{
@@ -302,7 +312,7 @@ function drawHistory() {
       (outgoing ? "−" : "+") + formatAmount(operation.amount) + " " + operation.currency);
     title.dataset.direction = operation.direction;
     if (operation.received && !balancesHidden)
-      title.textContent += " → +" + operation.received + " " + operation.target;
+      title.textContent += " → +" + formatAmount(operation.received) + " " + operation.target;
     const party = outgoing ? operation.to : operation.from;
     const description = operation.swap ? tr("Обмен") : party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
     const date = new Date(operation.created_at).toLocaleString(locale);
@@ -328,7 +338,7 @@ function drawHistory() {
     const row=el("li"), date=new Date(attempt.created);
     row.dataset.time=date.getTime();
     const title=labelFor("Внешний перевод","External transfer");
-    const amount=(balancesHidden?"•••":attempt.amount)+" "+attempt.currency;
+    const amount=(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency;
     const state=labelFor("Не отправлен","Not sent");
     const meta=attempt.masked+" · "+date.toLocaleString(locale);
     const detail=action("",()=>showSheet(title,[
@@ -492,9 +502,45 @@ function receive() {
   }).catch(error=>recovery(placeholder,error.message,receive));
 }
 
+function externalDetailsCountdown(panel,edit){
+  const t=labelFor;
+  const box=el("div",undefined,"sheet-list external-delay");
+  const track=el("div",undefined,"delay-track");
+  const bar=el("div");
+  track.append(bar);
+  const caption=el("small");
+  const deadline=performance.now()+15000;
+  let timer;
+  function stop(){
+    clearTimeout(timer);
+    sheet.removeEventListener("close",stop);
+  }
+  function reveal(){
+    stop();
+    if(sheet.open && box.isConnected)
+      showSheet(t("Требуется проверка средств","Source of funds review required"),[panel]);
+  }
+  function tick(){
+    if(!sheet.open || !box.isConnected)return stop();
+    const left=deadline-performance.now();
+    if(left<=0)return reveal();
+    caption.textContent=t("Подробности через ","Details in ")+Math.ceil(left/1000)+t(" с"," s");
+    timer=setTimeout(tick,Math.min(250,left));
+  }
+  box.append(el("p",t("Средства не списаны. Перевод на внешний адрес не выполнен.","No funds debited. External transfer not sent.")),
+    track,caption,action(t("Показать подробности","Show details"),reveal,"primary"),
+    action(t("Изменить адрес","Edit address"),()=>{stop();edit();}));
+  showSheet(t("Перевод не отправлен","Transfer not sent"),[box]);
+  if(!reducedMotion.matches)bar.animate([{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:15000,fill:"both"});
+  else track.hidden=true;
+  sheet.addEventListener("close",stop,{once:true});
+  tick();
+}
+
 function transferForm(recipient = "", draft) {
   const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
   form.elements.recipient.value = recipient;
+  form.elements.amount.pattern="[0-9]+([.,][0-9]{1,2})?";
   form.elements.currency.replaceChildren(...Object.keys(tokens).map((currency) => new Option(currency, currency)));
   if (draft) {
     form.elements.currency.value = draft.currency;
@@ -526,7 +572,7 @@ function transferForm(recipient = "", draft) {
           action(labelFor("Связаться с поддержкой","Contact support"),support,"primary"),
           action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields))
         );
-        showSheet(labelFor("Требуется проверка средств","Source of funds review required"),[panel]);
+        externalDetailsCountdown(panel,()=>transferForm(fields.recipient,fields));
         return;
       }
       announce(status, error.message, true);
@@ -620,7 +666,7 @@ function support(draft) {
 }
 
 function parseSixDecimals(text) {
-  const match = /^(\d{1,15})(?:[.,](\d{0,6}))?$/.exec(text.trim());
+  const match = /^(\d{1,15})(?:[.,](\d{0,2}))?$/.exec(text.trim());
   if (!match) return null;
   return BigInt(match[1] + (match[2] || "").padEnd(6, "0"));
 }
@@ -647,8 +693,8 @@ function fees() {
     values.hidden = amount === null || badRate;
     if (values.hidden) {
       error.textContent = amount === null
-        ? tr("Введи сумму от 0, до 6 знаков после запятой.")
-        : tr("Введи ставку от 0 до 100%, до 6 знаков после запятой.");
+        ? labelFor("Введи сумму от 0, до 2 знаков после запятой.","Enter a nonnegative amount with up to 2 decimals.")
+        : labelFor("Введи ставку от 0 до 100%, до 2 знаков после запятой.","Enter a rate from 0 to 100% with up to 2 decimals.");
       return;
     }
     error.textContent = "";
@@ -1105,9 +1151,13 @@ function swapSheet() {
     const rate=Number(quote(a)?.price)/Number(quote(b)?.price);
     output.textContent=a===b?t("Выберите другую валюту","Choose another currency"):
       (n>0?"≈ "+displayEstimate(n*rate*0.995):"0")+" "+b;
-    info.textContent = t("Доступно · ","Available · ")+(balancesHidden?"•••":data?.balances[pay.select.value]??"—")+" "+pay.select.value;
+    info.textContent = t("Доступно · ","Available · ")+(balancesHidden?"•••":formatAmount(data?.balances[pay.select.value]))+" "+pay.select.value;
     status.textContent="";
     submit.disabled=a===b || !Number.isFinite(n) || n<=0;
+    if(amount.value && !/^\d+([.,]\d{0,2})?$/.test(amount.value.trim())){
+      announce(status,t("Максимум 2 знака после запятой","Use up to 2 decimals"),true);
+      submit.disabled=true;
+    }
     if(overBalance(a,amount.value.trim().replace(",","."))){
       announce(status,tr("Недостаточно средств."),true);
       submit.disabled=true;
@@ -1144,10 +1194,10 @@ function swapSheet() {
     try {
       const result=await request("/api/swap/preview",body);
       if(current!==version || !box.isConnected || !sheet.open) return;
-      output.textContent=result.receive+" "+body.target;
+      output.textContent=formatAmount(result.receive)+" "+body.target;
       pending={...body,receive:result.receive};
-      announce(status,tr("Комиссия")+" · "+result.fee+" "+body.currency);
-      submit.textContent=t("Получить ","Receive ")+result.receive+" "+body.target;
+      announce(status,tr("Комиссия")+" · "+formatAmount(result.fee)+" "+body.currency);
+      submit.textContent=t("Получить ","Receive ")+formatAmount(result.receive)+" "+body.target;
     } catch(e) {
       if(current===version){
         announce(status,e.message,true);

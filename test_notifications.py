@@ -46,6 +46,11 @@ class NotificationTests(unittest.TestCase):
         with closing(self.wallets.connect()) as db, db:
             db.execute("UPDATE notification_queue SET due=0")
 
+    def test_receipt_precision(self):
+        for value, expected in [(0,"0"), (1,"&lt; 0,01"), (9999,"&lt; 0,01"),
+                                (10000,"0,01"), (1235000,"1,24"), (9999999,"10")]:
+            self.assertEqual(notifications.display_units("USDT",value), expected)
+
     def test_exact_threshold_and_replay(self):
         self.assertEqual(self.drain(), [])
         self.ledger.transfer(123, self.one, self.bob, "GRAM", "0.099999999", uuid4().hex)

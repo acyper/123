@@ -306,6 +306,7 @@ function adminForm(wallet, owner, kind, entry) {
     for (const code of Object.keys(tokens)) currency.add(new Option(code, code));
     amount = field(tr("Сумма"));
     amount.inputMode = "decimal";
+    amount.pattern="[0-9]+([.,][0-9]{1,2})?";
     amount.maxLength = 31;
   }
   if (entry) form.append(el("p", "№" + entry.id + " · " + formatAmount(entry.amount) + " " + entry.currency));
@@ -320,11 +321,11 @@ function adminForm(wallet, owner, kind, entry) {
     if (amount) {
       body.amount = amount.value.trim().replace(",", ".");
       body.currency = currency.value;
-      summary += " · " + body.amount + " " + body.currency;
+      summary += " · " + formatAmount(body.amount) + " " + body.currency;
     }
     if (entry) {
       body.entry = entry.id;
-      summary += " · №" + entry.id + " · " + entry.amount + " " + entry.currency;
+      summary += " · №" + entry.id + " · " + formatAmount(entry.amount) + " " + entry.currency;
     }
     const status = el("p", "", "notice");
     const controls = el("div", undefined, "sheet-actions");
