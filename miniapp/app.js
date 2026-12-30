@@ -50,7 +50,7 @@ function announce(element, text, isError = false) {
   element.dataset.error = String(isError);
 }
 
-async function request(path, body) {
+async function request(path, body, {retry=true}={}) {
   const headers = walletSession ? {"X-Wallet-Session":walletSession} : {};
   if (telegram?.initData) headers["X-Telegram-Init-Data"] = telegram.initData;
   const options = { headers };
@@ -61,7 +61,7 @@ async function request(path, body) {
   }
   // Only retry reads. A transfer might have succeeded before the connection broke.
   let response;
-  for (let attempt = 0; attempt < (body === undefined ? 3 : 1); attempt++) {
+  for (let attempt = 0; attempt < (body === undefined && retry ? 3 : 1); attempt++) {
     if (attempt) await new Promise(resolve => setTimeout(resolve, 650 * attempt));
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), path==="/api/transfers/preview" ? 15000 : 12000);
@@ -146,15 +146,7 @@ function quote(code) {
 }
 
 function unitPrice(code, base = "USD") {
-  const rate = quote(code);
-  if (!rate) return pricesReady ? tr("Нет курса") : "…";
-  const divisor = base === "USD" ? 1 : Number(quote(base)?.price);
-  if (!divisor) return tr("Нет курса");
-  const price = Number(rate.price)/divisor;
-  const tiny=price>0 && price<0.01;
-  return (tiny?"< ":"")+(tiny?0.01:price).toLocaleString(locale, {style:"currency",currency:base,currencyDisplay:"narrowSymbol",
-    minimumFractionDigits:2, maximumFractionDigits:2
-  });
+  return dollars(usdValue(code,"1"),base);
 }
 
 // Both factors use 18 decimal places. Round only after summing the portfolio.
@@ -182,7 +174,7 @@ function dollars(value, currency = "USD") {
   if (value && !rate) return pricesReady ? tr("Нет курса") : "…";
   const divisor = (rate || 1n) * 10n**16n;
   const cents = (value + divisor/2n) / divisor;
-  const tiny = value && !cents;
+  const tiny = value>0n && value<divisor;
   const amount = formatAmount(String(cents / 100n)) + (isEnglish ? "." : ",") +
     String(tiny ? 1n : cents % 100n).padStart(2,"0");
   const symbol = {USD:"$",EUR:"€",RUB:"₽",UAH:"₴",GBP:"£",CNY:"¥"}[currency];
@@ -211,24 +203,91 @@ function showRates() {
   showSheet(tr("Курсы в USD"),[list]);
 }
 
+// Only fetch history for visible rows. Reuse it across redraws and avoid
+// queuing requests for tokens the user scrolled past.
+const previews = new Map();
+const visibleCharts = new Set();
+let activeCharts = 0;
+const previewObserver = typeof IntersectionObserver === "function" && new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(entry.isIntersecting && entry.target.isConnected)visibleCharts.add(entry.target);
+    else visibleCharts.delete(entry.target);
+  }
+  refreshPreviews();
+});
+
+function pricePath(points) {
+  // Sample actual closes at even intervals, including both endpoints.
+  const last=points.length-1, steps=Math.min(60,last);
+  if(steps<1)return null;
+  const prices=Array.from({length:steps+1},(_,i)=>Number(points[Math.round(i*last/steps)][1]));
+  if(!prices.every(p=>Number.isFinite(p)&&p>0))return null;
+  const min=Math.min(...prices), range=Math.max(...prices)-min;
+  const line=prices.map((p,i)=>{
+    const x=1+i*82/(prices.length-1);
+    const y=range?27-24*(p-min)/range:15;
+    return (i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+  }).join("");
+  return {line, direction:Math.sign(prices.at(-1)-prices[0])};
+}
+
+function refreshPreviews(){
+  if(document.hidden)return;
+  for(const target of visibleCharts){
+    const code=target.dataset.asset;
+    const entry=previews.get(code);
+    if(entry?.loading)continue;
+    if(entry?.expires>Date.now()){
+      if(entry.graph && !target.firstChild) {
+        const path=document.createElementNS(target.namespaceURI,"path");
+        path.setAttribute("d", entry.graph.line);
+        target.dataset.direction=entry.graph.direction;
+        target.append(path);
+      }
+      continue;
+    }
+    if(activeCharts>=2)continue;
+    previews.set(code,{loading:true});
+    activeCharts++;
+    request("/api/chart/"+code+"/1",undefined,{retry:false})
+      .then(({points})=>previews.set(code,{graph:pricePath(points),expires:Date.now()+300000}))
+      .catch(()=>previews.set(code,{expires:Date.now()+120000}))
+      .finally(()=>{activeCharts--; refreshPreviews();});
+  }
+}
+
 function tokenRow(currency, amount) {
-  const name = tokens[currency] || currency;
   const row = el("li", undefined, "token-row");
   const identity = el("div", undefined, "asset-id");
   const icon = assetLogo(currency);
   icon.setAttribute("aria-hidden", "true");
   const labels = el("div", undefined, "asset-text");
   labels.append(el("strong", currency, "asset-title"), el("span", unitPrice(currency, denomination.value), "asset-label"));
+  const longPrice=labels.lastChild.textContent.length>10;
+  row.classList.toggle("long-price",longPrice);
   identity.append(icon, labels);
-  const trend = el("span", balancesHidden ? "•••" : amount === undefined ? "…" :
+  const equivalent = el("span", balancesHidden ? "•••" : amount === undefined ? "…" :
     dollars(usdValue(currency, amount), denomination.value), "market-trend");
   const money = el("div", undefined, "asset-amount");
-  money.append(el("strong", balancesHidden ? "•••" : formatAmount(amount)), el("span", currency, "asset-unit"));
-  row.append(identity, trend, money);
+  money.append(el("strong", balancesHidden ? "•••" : formatAmount(amount)),equivalent);
+  const amountLength=Math.max(money.firstChild.textContent.length, equivalent.textContent.length);
+  money.classList.toggle("long",amountLength>10);
+  money.classList.toggle("extra-long",amountLength>16);
+  row.append(identity,money);
   if (chartsEnabled && !["RUB","UAH"].includes(currency)) {
+    if(previewObserver && quote(currency) && !longPrice && amountLength<=10){
+      const graph=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      graph.dataset.asset=currency;
+      graph.setAttribute("viewBox","0 0 84 30");
+      graph.setAttribute("aria-hidden","true");
+      graph.setAttribute("preserveAspectRatio","none");
+      row.append(graph);
+      previewObserver.observe(graph);
+    }
     row.tabIndex = 0;
     row.setAttribute("role","button");
-    row.setAttribute("aria-label", tr("График ") + currency);
+    row.setAttribute("aria-label", [tr("График ")+currency+" · "+tokens[currency], labels.lastChild.textContent,
+      money.firstChild.textContent+" "+currency,equivalent.textContent].join(", "));
     row.onclick = () => marketSheet(currency, amount, icon.cloneNode());
     row.onkeydown = e => {
       if (["Enter"," "].includes(e.key)) { e.preventDefault(); row.click(); }
@@ -248,7 +307,11 @@ function drawBalances() {
   });
   currencies = currencies.filter((code) =>
     (code + " " + tokens[code]).toLocaleLowerCase("ru").includes(query));
+  if(previewObserver)previewObserver.disconnect();
+  visibleCharts.clear();
+  const previousFocus=document.activeElement.closest(".token-row")?.querySelector(".asset-title")?.textContent;
   $("#balances").replaceChildren(...currencies.map((code) => tokenRow(code, values[code])));
+  if(previousFocus)$("#balances").children[currencies.indexOf(previousFocus)]?.focus({preventScroll:true});
   $("#empty-assets").hidden = currencies.length > 0;
   let total = 0n, stale = false;
   const missing = [];
@@ -264,10 +327,15 @@ function drawBalances() {
   if (denomination.value !== "USD" && total && quote(denomination.value))
     stale ||= Date.now()/1000 - quote(denomination.value).time > 120;
   number.textContent = balancesHidden ? "••••" : display;
-  number.classList.toggle("compact", number.textContent.length > 10);
-  const note = balancesHidden ? tr("Суммы скрыты") : missing.length && pricesReady ?
-    tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : tr("Оценка в USD");
-  $("#balance-note").textContent = tr("Внутренний баланс · ") + note.replace("USD",denomination.value);
+  const split=display.match(/^(.*)([.,]\d\d[^\d]*)$/);
+  if(!balancesHidden && split) number.replaceChildren(split[1],el("span",split[2]));
+  number.classList.toggle("compact", number.textContent.length > 9);
+  number.classList.toggle("long", number.textContent.length > 16);
+  const offline=labelFor("Блокчейн не подключён","No blockchain connection");
+  $("#balance-note").textContent=offline;
+  const note=$("#price-status");
+  note.textContent=balancesHidden?"":missing.length && pricesReady ?
+    tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : "";
   updateCard();
 }
 
@@ -316,14 +384,17 @@ function drawHistory() {
       title.textContent += " → +" + formatAmount(operation.received) + " " + operation.target;
     const party = outgoing ? operation.to : operation.from;
     const description = operation.swap ? tr("Обмен") : party ? (outgoing ? tr("Кому @") : tr("От @")) + party : outgoing ? tr("Списание") : tr("Начисление");
-    const date = new Date(operation.created_at).toLocaleString(locale);
+    const date = new Date(operation.created_at).toLocaleString(locale,{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
     const row = el("li");
     row.dataset.time=Date.parse(operation.created_at);
     const detail = action("",()=>transactionDetail(operation), "history-detail");
     const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : operation.swap?labelFor("Завершено","Completed"):"";
     const meta=el("span",[description,date].join(" · "));
     if(state)meta.prepend(el("b",state,operation.swap?"swap-done":"")," · ");
-    detail.append(title,meta);
+    const mark=assetLogo(operation.currency);
+    mark.setAttribute("aria-hidden","true");
+    detail.classList.add("posted");
+    detail.append(mark,title,meta);
     row.append(detail);
     return row;
   });
@@ -438,7 +509,7 @@ function accountSheet(title) {
 
 function animateBalance() {
   if (reducedMotion.matches) return;
-  for (const node of document.querySelectorAll("#total,.asset-amount,.market-trend")) {
+  for (const node of document.querySelectorAll("#total,.asset-amount")) {
     node.animate([{filter:"blur(6px)",opacity:.15,transform:"translateY(3px)"},
       {filter:"blur(0)",opacity:1,transform:"none"}],{duration:270,easing:"ease-out"});
   }
@@ -864,7 +935,8 @@ function updateCard() {
   $("#card-address").textContent = shortAddress(active.address);
   $("#card-total").textContent = $("#total").textContent;
   $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
-  $("#card-note").textContent = $("#balance-note").textContent;
+  $("#card-total").classList.toggle("long", $("#total").classList.contains("long"));
+  $("#card-note").textContent = [tr("Внутренний баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
 }
 
 $("#open-card").onclick = () => {

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 210" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="depth" x1="0" x2="1" y1=".4" y2=".6">
+      <stop stop-color="#132847"/><stop offset=".65" stop-color="#103265"/><stop offset="1" stop-color="#2451bd"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".28" x2=".9" y1=".65" y2=".1">
+      <stop stop-color="#102c6b"/><stop offset=".36" stop-color="#215afa"/>
+      <stop offset=".58" stop-color="#368dff"/><stop offset=".75" stop-color="#81dcff"/>
+      <stop offset="1" stop-color="#1b67fd"/>
+    </linearGradient>
+    <linearGradient id="reverse" x1=".3" y1=".88" x2=".86" y2=".2">
+      <stop stop-color="#0d193a"/><stop offset=".54" stop-color="#0d328a"/>
+      <stop offset=".85" stop-color="#0d5ae3"/><stop offset="1" stop-color="#56bdfa"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" x2="1" y1=".8" y2=".1">
+      <stop stop-color="#002f94"/><stop offset=".57" stop-color="#3575ff"/>
+      <stop offset=".86" stop-color="#8aeaff"/><stop offset="1" stop-color="#e0feff"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#0e2140" stop-opacity=".98"/><stop offset=".38" stop-color="#102345" stop-opacity=".94"/>
+      <stop offset=".72" stop-color="#09183b" stop-opacity=".14"/><stop offset="1" stop-color="#01072a" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M0 0V4" stroke="#dcf6ff" stroke-width=".85" opacity=".34"/>
+    </pattern>
+    <path id="wave" d="M92 218C175 183 263 170 269 95C274 34 245 3 326 -29H445V16C306 31 353 139 238 174C182 191 152 238 92 218"/>
+  </defs>
+  <path fill="url(#depth)" d="M0 0H400V210H0Z"/>
+  <path fill="url(#reverse)" d="M129 215C305 116 156 37 296 -25H400V210Z"/>
+  <use href="#wave" fill="url(#fold)"/>
+  <use href="#wave" fill="url(#lines)"/>
+  <path d="M96 218C175 183 263 170 269 95C274 34 245 3 326 -29" fill="none" stroke="#71b8ff" stroke-opacity=".6"/>
+  <path fill="url(#reverse)" d="M110 224C187 136 277 199 317 94S392 8 421 -19V235Z"/>
+  <path fill="url(#rim)" d="M117 225C162 169 217 174 260 155C351 116 330 30 416 13V61C344 85 364 157 265 172C205 181 174 183 140 225Z"/>
+  <path fill="url(#reverse)" d="M116 255C212 112 311 225 363 101Q387 45 434 48V252Z"/>
+  <path fill="url(#lines)" opacity=".55" d="M116 255C212 112 311 225 363 101Q387 45 434 48V252Z"/>
+  <path fill="url(#fold)" d="M185 222C260 158 353 218 409 87V225Z"/>
+  <path d="M185 222C260 158 353 218 409 87" stroke="#86c8ff" stroke-width=".8" fill="none"/>
+  <path fill="url(#shade)" d="M0 0H400V210H0Z"/>
+</svg>

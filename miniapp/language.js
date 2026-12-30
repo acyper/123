@@ -1,4 +1,8 @@
 const english = {
+  "Активы": "Assets",
+  "Внутренние переводы и обмен без подключения к блокчейну": "Internal transfers and swaps without a blockchain connection",
+  "Здесь можно подать заявку на рассмотрение. Её статус не подтверждает зачисление.": "Requests are reviewed manually. A review status does not confirm a payout.",
+  "Баланс и адрес действуют внутри PiccoWallet. Блокчейн не подключён.": "Balances and addresses are internal to PiccoWallet. No blockchain connection.",
   "Создать новый кошелёк": "Create a new wallet",
   "Новый кошелёк": "New wallet",
   "Название": "Name",

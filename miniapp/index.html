@@ -6,11 +6,13 @@
   <meta name="theme-color" content="#090d15">
   <title>PiccoWallet</title>
   <link rel="stylesheet" href="/app.css?v=reviewtext1">
+  <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/wallet.css?v=1">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=recipient2"></script>
+  <script defer src="/language.js?v=wallet1"></script>
   <script defer src="/controls.js?v=digits2"></script>
-  <script defer src="/preferences.js?v=digits2"></script>
-  <script defer src="/app.js?v=reviewtext2"></script>
+  <script defer src="/preferences.js?v=wallet1"></script>
+  <script defer src="/app.js?v=wallet1"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -47,6 +49,7 @@
         <div class="welcome-brand">
           <svg width="106" height="106" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
           <h1>PiccoWallet</h1>
+          <p>Внутренние переводы и обмен без подключения к блокчейну</p>
         </div>
         <button id="welcome-create" class="primary" type="button">Создать новый кошелёк</button>
         <button id="welcome-language" type="button">
@@ -87,16 +90,19 @@
                 <path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/>
               </svg>
             </button>
-            <div class="total-head"><h2>Общий баланс</h2>
+            <div class="total-head"><h2>Внутренний баланс</h2>
+              <button type="button" id="visibility" class="icon-button visibility" aria-label="Скрыть баланс" aria-pressed="false" title="Скрыть баланс"><span class="icon i-eye" aria-hidden="true"></span></button>
               <select hidden id="denomination" aria-label="Валюта">
                 <option>USD</option><option>RUB</option><option>EUR</option><option>UAH</option><option>GBP</option><option>CNY</option>
               </select>
               <button type="button" id="currency-chip" class="chip" aria-label="Валюта"></button>
             </div>
-            <button type="button" id="visibility" class="icon-button visibility" aria-label="Скрыть баланс" aria-pressed="false" title="Скрыть баланс"><span class="icon i-eye" aria-hidden="true"></span></button>
+
             <p class="total" id="total" aria-live="polite">—</p>
             <p class="balance-note" id="balance-note">Внутренний баланс</p>
+            <p class="balance-note" id="price-status"></p>
             <button class="wallet-picker" type="button" id="wallet-picker" aria-label="Выбрать кошелёк">
+              <span class="icon i-wallet" aria-hidden="true"></span>
               <span id="wallet-name"></span><span id="wallet-address"></span><span class="icon i-chevron-down" aria-hidden="true"></span>
             </button>
           </div>
@@ -110,7 +116,7 @@
 
           <section id="tokens" class="assets" aria-labelledby="tokens-title">
             <div class="section-head">
-              <h2 id="tokens-title">Токены</h2>
+              <h2 id="tokens-title">Активы</h2>
               <div class="tools">
                 <button class="icon-button" type="button" id="search-toggle" aria-label="Поиск токенов" aria-expanded="false" aria-controls="token-search" title="Поиск токенов"><span class="icon i-search" aria-hidden="true"></span></button>
                 <button class="icon-button" type="button" id="sort" aria-label="Сортировать по балансу" aria-pressed="false" title="Сортировать по балансу"><span class="icon i-arrow-down-wide-narrow" aria-hidden="true"></span></button>
@@ -118,7 +124,7 @@
             </div>
             <input id="token-search" type="search" placeholder="Название или тикер" aria-label="Поиск токенов" hidden>
             <p id="overview-status" class="notice" role="status"></p>
-            <div class="asset-head" aria-hidden="true"><span>Актив · цена</span><span id="asset-currency">В USD</span><span>Баланс</span></div>
+            <div class="asset-head"><span>Актив · цена</span><span class="chart-period">24 ч</span><span id="asset-currency">В USD</span></div>
             <ul id="balances" class="token-list"></ul>
             <p id="empty-assets" class="empty" hidden>Токены не найдены.</p>
           </section>
@@ -132,10 +138,12 @@
         </section>
         <section class="page-section" id="screen-exchange" aria-labelledby="exchange-title" hidden>
           <h2 id="exchange-title">Выводы</h2>
+          <p class="review-context">Здесь можно подать заявку на рассмотрение. Её статус не подтверждает зачисление.</p>
           <div class="sheet-list" id="payouts"></div>
         </section>
         <section class="page-section" id="screen-services" aria-labelledby="services-title" hidden>
           <h2 id="services-title">Сервисы</h2>
+          <p class="review-context">Баланс и адрес действуют внутри PiccoWallet. Блокчейн не подключён.</p>
           <div id="preferences"></div>
           <button type="button" class="secondary" id="admin" hidden>Админ-панель</button>
         </section>
@@ -163,8 +171,7 @@
               <stop stop-color="#fff"/><stop offset=".32" stop-color="#72e4ff"/>
               <stop offset=".57" stop-color="#3996ee"/><stop offset=".78" stop-color="#a1afff"/><stop offset="1" stop-color="#56fff1"/>
             </linearGradient>
-          <path id="snowcap" fill="#effaff" d="M7 25Q9 12 23 10Q28 -3 44 2Q55 -7 69 1Q80 -4 92 3Q114 0 121 18Q112 23 104 18Q99 17 99 24Q96 32 91 23L89 15Q76 11 67 14L39 13Q34 13 34 21Q30 30 25 21Q17 27 7 25Z"/>
-    </defs>
+          </defs>
           <path fill="url(#foil)" d="M32 4H128L156 37V68L80 148 4 68V37Z"/>
           <path fill="#fff" opacity=".66" d="M4 37 32 4 49 37ZM49 37 80 4 111 37Z M111 37 156 37 127 68Z"/>
           <path fill="#0048a6" opacity=".72" d="M32 4H80L49 37ZM111 37 128 4 156 37ZM4 37 32 68 4 68ZM49 37 80 68H32ZM80 68 111 37 127 68ZM32 68 80 148V68ZM127 68 156 68 80 148Z"/>

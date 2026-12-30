@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS wallet_labels (
 );
 """
 STATIC = {
+    "/inter-latin.woff2": ("miniapp/vendor/inter-latin.woff2", "font/woff2"),
+    "/inter-cyrillic.woff2": ("miniapp/vendor/inter-cyrillic.woff2", "font/woff2"),
+    "/ribbon.svg": ("miniapp/ribbon.svg", "image/svg+xml"),
+    "/wallet.css": ("miniapp/wallet.css", "text/css; charset=utf-8"),
     "/tokens/RUB.svg": ("assets/tokens/rub.svg", "image/svg+xml"),
     "/preferences.js": ("miniapp/preferences.js", "text/javascript; charset=utf-8"),
     "/language.js": ("miniapp/language.js", "text/javascript; charset=utf-8"),

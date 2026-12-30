@@ -5,7 +5,7 @@ const labelFor = (ru,en) => isEnglish ? en : ru;
 function syncChoices() {
   $("#currency-chip").textContent = denomination.value;
   $("#lang-chip").textContent = languageMenu.value.toUpperCase();
-  $("#asset-currency").textContent = (isEnglish ? "In " : "В ")+denomination.value;
+  $("#asset-currency").textContent = (isEnglish ? "Balance · " : "Баланс · ")+denomination.value;
   $("#currency-setting small").textContent = denomination.value;
   $("#language-setting small").textContent = isEnglish ? "English" : "Русский";
 }
