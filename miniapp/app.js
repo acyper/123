@@ -604,14 +604,15 @@ function scan() {
   }
 }
 
-function support() {
+function support(draft) {
+  const url=typeof draft==="string" && draft ? supportUrl+"?text="+encodeURIComponent(draft) : supportUrl;
   if (!supportUrl) {
     showSheet(tr("Поддержка"), [el("p", tr("Аккаунт поддержки пока не подключён."), "muted")]);
   } else if (telegram?.initData && telegram.openTelegramLink) {
-    telegram.openTelegramLink(supportUrl);
+    telegram.openTelegramLink(url);
   } else {
     const link = el("a", tr("Открыть чат в Telegram"));
-    link.href = supportUrl;
+    link.href = url;
     link.rel = "noopener noreferrer";
     link.target = "_blank";
     showSheet(tr("Поддержка"), [link]);
@@ -1245,9 +1246,11 @@ function payoutSheet(kind,title){
   hint.className="review-hint";
   hint.setAttribute("role","status");
   let count=0n;
+  let summary="";
   const key=crypto.randomUUID();
   const submit=action(t("Оставить заявку","Request review"),async()=>{
     if(!calculate()) return;
+    const draft=t("Заявка на вывод:","Withdrawal request:")+"\n\n"+summary;
     submit.disabled=true;
     try{
       await request("/api/reviews",{source:active.address,kind,currency:asset.select.value,
@@ -1257,7 +1260,7 @@ function payoutSheet(kind,title){
       if(box.isConnected && sheet.open)showSheet(t("Заявка отправлена","Request submitted"),[
         el("p",t("Заявка сохранена в истории. Списание отображается отдельной операцией.","Request saved in History. Debits appear as separate transactions.")),
         action(t("Открыть историю","Open history"),()=>{sheet.close();showScreen("history");},"primary"),
-        action(tr("Поддержка"),support)]);
+        action(tr("Поддержка"),()=>support(draft))]);
     }catch(e){announce(hint,e.message,true);submit.disabled=false;}
   },"primary");
   function calculate(){
@@ -1289,6 +1292,8 @@ function payoutSheet(kind,title){
       const price=code==="RUB"?1n:fixed(quote(code).price,18);
       const rubPrice=code==="RUB"?1n:fixed(quote("RUB").price,18);
       count=budget*price/(6500n*rubPrice)*50n;
+      summary="Telegram Stars — "+displayEstimate(Number(count)*1.3)+" ₽\n\n"+
+        t("К получению","To receive")+" "+count.toLocaleString(locale)+" Stars";
       const spent=(count*130n*rubPrice+price-1n)/price;
       const units=c=>displayEstimate(Number(c)/100)+" "+code;
       cost.textContent=t("Потребуется ≈ ","Required ≈ ")+units(spent);
@@ -1300,6 +1305,9 @@ function payoutSheet(kind,title){
       }
     }else{
       const rub=n*rate;
+      summary=title+" — "+displayEstimate(rub)+" ₽\n"+
+        t("Комиссия","Fee")+" "+displayEstimate(rub*.02)+" ₽\n\n"+
+        t("К получению","To receive")+" ≈ "+displayEstimate(rub*.98)+" ₽";
       cost.textContent=payLabel+displayEstimate(n)+" "+code;
       receive.textContent=netLabel+"≈ "+displayEstimate(rub*.98)+" ₽";
       fee.textContent=t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
