@@ -18,6 +18,7 @@ from urllib.parse import parse_qsl
 from bot import CONFIG, ROOT
 from ledger import Ledger, LedgerError, PRECISION, check_active
 from admin import Admin
+from wallet_api import ServiceError
 
 USERNAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,11}")
 ICON_PART = r"[\U0001f300-\U0001faff\u2190-\u2bff©®™]\ufe0f?[\U0001f3fb-\U0001f3ff]?"
@@ -177,7 +178,7 @@ class Wallets:
                     return {"username": username, "address": address, "label": label, "emoji": emoji}
 
 
-def make_handler(wallets, token, demo=False, trial=False, support="", owner=None, test_owner=None):
+def local_services(wallets, demo, owner):
     ledger = Ledger(wallets)
     with closing(wallets.connect()) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS external_attempts(
@@ -192,6 +193,22 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             created TEXT DEFAULT CURRENT_TIMESTAMP, key TEXT NOT NULL, UNIQUE(address,key))""")
     pin.install(wallets)
     admin = Admin(wallets, None if demo else owner)
+    return ledger, admin
+
+
+def make_handler(wallets, token, demo=False, trial=False, support="", owner=None,
+                 test_owner=None, account_api=None):
+    assets = STATIC
+    if account_api is None:
+        ledger, admin = local_services(wallets, demo, owner)
+    else:
+        if wallets is not None or demo or trial or not owner or not token:
+            raise ValueError("Invalid account service configuration")
+        assets = {k: STATIC[k] for k in ("/runo.svg", "/inter-latin.woff2",
+                  "/inter-cyrillic.woff2", "/ribbon.svg", "/crystal.js", "/app.css", "/wallet.css")}
+        assets.update({"/": ("miniapp/account.html", "text/html; charset=utf-8"),
+                       "/account.js": ("miniapp/account.js", "text/javascript; charset=utf-8"),
+                       "/account.css": ("miniapp/account.css", "text/css; charset=utf-8")})
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -227,14 +244,13 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
         def dispatch(self):
             try:
                 self.route()
-            except (RequestError, LedgerError) as error:
+            except (RequestError, LedgerError, ServiceError) as error:
                 payload = {"error": str(error)}
                 if getattr(error, "code", None):
                     payload["code"] = error.code
                 self.respond(error.status, payload)
             except sqlite3.Error:
-                logging.error("Database operation failed")
-                logging.debug("Database diagnostics", exc_info=True)
+                logging.debug("Database operation failed", exc_info=True)
                 self.respond(503, {"error": "Кошелёк временно недоступен. Попробуй ещё раз."})
 
         def route(self):
@@ -247,10 +263,23 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             if demo and self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
                 raise RequestError(403, "Тестовая версия доступна только по локальному адресу.")
             asset = self.path.partition("?")[0]
-            if self.command == "GET" and asset in STATIC:
+            if self.command == "GET" and asset in assets:
                 self.path = asset
-                filename, mime = STATIC[asset]
+                filename, mime = assets[asset]
                 return self.respond(200, (ROOT / filename).read_bytes(), mime)
+            if account_api is not None:
+                actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                if actor != owner:
+                    raise RequestError(403, "Доступ к счёту ограничен.")
+                if self.command == "GET" and self.path == "/api/account":
+                    return self.respond(200, account_api.overview(actor))
+                if self.command == "POST" and self.path == "/api/withdrawals":
+                    key = self.headers.get("Idempotency-Key")
+                    return self.respond(200, account_api.create(actor, self.read_json(), key))
+                match = re.fullmatch(r"/api/withdrawals/([A-Za-z0-9_-]{1,100})", self.path)
+                if self.command == "GET" and match:
+                    return self.respond(200, account_api.status(actor, match[1]))
+                raise RequestError(404, "Раздел не найден.")
             if self.command == "GET" and self.path == "/api/mode":
                 mode = {"demo": demo, "trial": trial}
                 if support:

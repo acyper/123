@@ -1,6 +1,7 @@
 """RunoWallet Telegram bot — stage 1. Python 3.10+, standard library only."""
 import getpass
 import json
+import logging
 import mimetypes
 import re
 import secrets
@@ -156,9 +157,9 @@ def welcome(api, chat_id, cfg):
     except APIError as error:
         if error.code not in (400, 413, 415):
             raise
-        print(f"Welcome animation rejected ({error.code}); sending text.", flush=True)
+        logging.debug("Welcome animation rejected (%s)", error.code)
     except OSError:
-        print("Welcome animation unavailable; sending text.", flush=True)
+        logging.debug("Welcome animation unavailable")
     return api.call("sendMessage", {"chat_id": chat_id, "text": "RunoWallet", "reply_markup": markup})
 
 
@@ -169,7 +170,7 @@ def handle(api, update, cfg):
         if chat.get("id") != cfg["test_owner"]:
             if (chat.get("type") == "private" and chat.get("id") and
                     message.get("text", "").lower().split("@")[0].split()[:1] == ["/start"]):
-                print("RunoApp: start denied by owner check", flush=True)
+                logging.debug("Start denied by owner check")
                 api.call("sendMessage", {"chat_id": chat["id"], "text": "Доступ ограничен. Войдите с аккаунта владельца."})
             return
     callback = update.get("callback_query")
@@ -196,6 +197,14 @@ def handle(api, update, cfg):
             return
     if cmd in ("/start", "/wallet"):
         welcome(api, chat["id"], cfg)
+    elif cmd == "/balance" and cfg.get("account_api"):
+        from wallet_api import ServiceError
+        try:
+            row = cfg["account_api"].balance(chat["id"])
+            text = f"Баланс · {row['available']} {row['currency']}\nЗарезервировано · {row['locked']} {row['currency']}"
+        except ServiceError:
+            text = "Баланс сейчас недоступен. Попробуй позже."
+        api.call("sendMessage", {"chat_id": chat["id"], "text": text})
     elif cmd == "/support":
         args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки RunoWallet:",
                 "reply_markup": {"inline_keyboard": [keyboard(cfg)["inline_keyboard"][1]]}}
@@ -230,12 +239,9 @@ def run(cfg):
         sync_menu(api, cfg)
         check_at = time.monotonic() + 300
     except APIError as exc:
-        print(f"Menu setup failed ({exc.code}), polling continues", flush=True)
+        logging.debug("Menu setup failed (%s), polling continues", exc.code)
         check_at = time.monotonic() + 30
-    print(f"@{me['username']} запущен. Открой Telegram и отправь /start.")
-    print("Mini App:", "подключён" if cfg.get("mini_app_url") else "ожидает адрес")
-    print("Поддержка:", cfg.get("support_username") or SUPPORT_USERNAME)
-    print("Не закрывай окно. Для остановки нажми Ctrl+C.")
+    logging.debug("Polling started")
     offset = None
     while True:
         params = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
@@ -249,14 +255,14 @@ def run(cfg):
         except APIError as exc:
             if exc.code in (401, 403, 409):
                 raise
-            print(f"{exc}. Повтор через 5 секунд.")
+            logging.debug("Polling retry (%s)", exc.code)
             time.sleep(5)
             continue
         for update in updates:
             try:
                 handle(api, update, cfg)
             except APIError as exc:
-                print(f"Не удалось обработать обновление: {exc}")
+                logging.debug("Update failed (%s)", exc.code)
             offset = update["update_id"] + 1
 
 

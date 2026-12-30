@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape
 import time
+import logging
 
 import bot
 from ledger import PRECISION
@@ -149,7 +150,7 @@ def deliver_one(wallets, api, app_url=""):
                     db.execute("UPDATE notification_queue SET due=? WHERE entry=? AND chat=?",
                                (int(time.time()) + delay, *key))
                 return True
-            print(f"Receipt undeliverable (Telegram {exc.code})", flush=True)
+            logging.debug("Receipt undeliverable (%s)", exc.code)
         with db:
             db.execute("DELETE FROM notification_queue WHERE entry=? AND chat=?", key)
         return True
@@ -162,11 +163,11 @@ def run(wallets, cfg):
         try:
             if not verified:
                 if api.call("getMe").get("username", "").lower() not in bot.BOT_USERNAMES:
-                    print("Receipt worker stopped: unexpected bot identity", flush=True)
+                    logging.debug("Receipt worker stopped: unexpected bot identity")
                     return
                 verified = True
             busy = deliver_one(wallets, api, bot.APP_LINK if cfg.get("main_app") else "")
             time.sleep(0.06 if busy else 1)
         except Exception as error:
-            print(f"Receipt worker: {type(error).__name__}", flush=True)
+            logging.debug("Receipt worker: %s", type(error).__name__)
             time.sleep(5)

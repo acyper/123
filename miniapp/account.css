@@ -1,0 +1,20 @@
+main {display:grid;gap:18px;padding:12px 16px 36px}
+main section {display:grid;gap:12px}
+main .balance-card {display:grid;gap:7px;padding:22px;min-height:145px;align-content:center}
+#balance-heading,#locked {font-size:14px;color:#d2e4ff;font-weight:500}
+#available {font-size:clamp(24px,8vw,40px);font-weight:650;letter-spacing:-.04em;overflow-wrap:anywhere}
+#reload {font-size:13px;padding:8px 12px;min-height:38px;width:auto}
+#withdraw {background:var(--surface);padding:16px;border:1px solid var(--line);border-radius:20px}
+#request-form {display:grid;gap:14px}
+#request-form label {display:grid;gap:6px;color:var(--muted);font-size:14px}
+#request-form input {font-size:16px;width:100%;min-width:0}
+#operations li {display:grid;gap:6px;padding:13px 0;border-bottom:1px solid var(--line)}
+#operations strong {overflow-wrap:anywhere;font-size:15px}
+#operations small,#availability {color:var(--muted)}
+#operations button {text-align:left;background:none;padding:6px 0;border:0;color:var(--blue)}
+#result,#error,#availability {font-size:14px;line-height:1.45}
+#result:empty,#error:empty,#availability:empty {display:none}
+#result {color:var(--blue)}
+#result[data-state=paid] {color:var(--green)}
+#result[data-state=rejected],#result[data-state=error],#error {color:var(--danger)}
+main [hidden] {display:none!important}
