@@ -66,6 +66,10 @@ class LedgerError(ValueError):
         self.status = status
 
 
+class ExternalRecipient(LedgerError):
+    code = "external_recipient"
+
+
 def amount_units(currency, amount):
     if not isinstance(currency, str) or currency not in PRECISION:
         raise LedgerError(400, "Выбери поддерживаемую валюту.")
@@ -106,7 +110,7 @@ def resolve_recipient(db, source, recipient):
         raise LedgerError(400, "Укажи имя или внутренний адрес получателя.")
     recipient = recipient.strip()
     if len(recipient) > 12 and not recipient.startswith(("@", "PiC")):
-        raise LedgerError(400, "Внешняя сеть не поддерживается. Средства не списаны.")
+        raise ExternalRecipient(400, "Внешний адрес. Перевод не отправлен.")
     wallet = db.execute(
         "SELECT telegram_id, username, address FROM wallets WHERE address = ? OR username = ?",
         (recipient, recipient.removeprefix("@")),

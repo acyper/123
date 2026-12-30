@@ -45,6 +45,7 @@ class SwapTests(unittest.TestCase):
         self.prices["RUB"]["time"]=0
         with self.assertRaises(LedgerError):
             self.ledger.swap(1,self.body,True)
-        with self.assertRaisesRegex(LedgerError,"Внешняя сеть"):
+        with self.assertRaisesRegex(LedgerError,"Внешний адрес") as rejected:
             self.ledger.preview(1,self.address,"0x"+"a"*40,"USDT","2")
+        self.assertEqual(rejected.exception.code,"external_recipient")
         self.assertEqual(len(self.ledger.overview(1,self.address)["history"]),1)

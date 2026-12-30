@@ -167,7 +167,7 @@ const english = {
   "История": "History",
   "Обмен": "Swap",
   "Выводы": "Withdrawals",
-  "Внешняя сеть не поддерживается. Средства не списаны.": "External network unsupported. No funds deducted.",
+  "Внешний адрес. Перевод не отправлен.": "External address. Transfer not sent.",
   "Нет свежего курса. Попробуй позже.": "Fresh rate unavailable. Try later.",
   "Курс изменился. Пересчитай сумму.": "Rate changed. Request a new quote.",
   "Увеличь сумму обмена.": "Increase the swap amount.",

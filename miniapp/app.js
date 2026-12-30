@@ -80,7 +80,7 @@ async function request(path, body) {
     location.reload();
   }
   if (!response.ok || payload === null) {
-    throw new Error(tr(payload?.error) || tr("Сервер не ответил. Попробуй ещё раз."));
+    throw Object.assign(new Error(tr(payload?.error) || tr("Сервер не ответил. Попробуй ещё раз.")),{code:payload?.code});
   }
   return payload;
 }
@@ -500,6 +500,18 @@ function transferForm(recipient = "", draft) {
       const preview = await request("/api/transfers/preview", fields);
       if (sheet.open && form.isConnected) showConfirmation(fields, preview);
     } catch (error) {
+      if(error.code==="external_recipient" && sheet.open && form.isConnected){
+        const panel=el("div",undefined,"sheet-list");
+        panel.append(
+          el("strong",labelFor("Перевод не отправлен","Transfer not sent")),
+          el("p",labelFor("Для перевода на внешний адрес требуется ручная проверка происхождения средств. Уточните порядок проверки в поддержке.","External transfers require a manual source-of-funds review. Contact support for the review process.")),
+          el("small",labelFor("Баланс не изменился. Не сообщайте PIN-код, коды из SMS или секретную фразу.","Balance unchanged. Never share your PIN, SMS codes or recovery phrase.")),
+          action(labelFor("Связаться с поддержкой","Contact support"),support,"primary"),
+          action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields))
+        );
+        showSheet(labelFor("Требуется проверка средств","Source of funds review required"),[panel]);
+        return;
+      }
       announce(status, error.message, true);
     } finally {
       button.disabled = false;
