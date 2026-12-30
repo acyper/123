@@ -9,11 +9,31 @@ from http.server import ThreadingHTTPServer
 import bot
 import notifications
 from miniapp import Wallets, make_handler
-from wallet_api import configured_api
+from wallet_api import ServiceError, configured_api
+
+
+class UnavailableAccount:
+    """Keep the production UI available without providing any account data."""
+
+    def balance(self, actor):
+        raise ServiceError(503)
+
+    def overview(self, actor):
+        raise ServiceError(503)
+
+    def create(self, actor, draft, key):
+        raise ServiceError(503)
+
+    def status(self, actor, withdrawal_id):
+        raise ServiceError(503)
 
 
 def build_service(env):
-    api = configured_api(env)
+    if (env.get("APP_ENV", "").strip().lower() == "production"
+            and not env.get("API_BASE_URL") and not env.get("API_TOKEN")):
+        api = UnavailableAccount()
+    else:
+        api = configured_api(env)
     token = env["BOT_TOKEN"]
     admin = env.get("ADMIN_TG_ID") or env.get("ADMIN_IDS") or env.get("ADMIN_ID")
     owner = int(admin or (0 if api else "861993183"))

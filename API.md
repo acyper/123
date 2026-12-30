@@ -8,8 +8,10 @@
 - APP_ENV=development (по умолчанию) использует локальный PIN и файл
   DATA_DIR/runo-test.sqlite3. В этом режиме приложение игнорирует переменные
   API_BASE_URL и API_TOKEN, в том числе заданные платформой.
-- APP_ENV=production требует API_BASE_URL (HTTPS, например https://api.internal.example),
-  API_TOKEN, BOT_TOKEN, ADMIN_TG_ID и DOMAIN (имя домена Mini App).
+- APP_ENV=production требует BOT_TOKEN, ADMIN_TG_ID и DOMAIN (имя домена Mini App).
+  Без API_BASE_URL и API_TOKEN открывается только интерфейс. Баланс,
+  история и вывод недоступны. Для существующего HTTP-клиента нужны обе
+  настройки (API_BASE_URL должен быть HTTPS).
   Домен из примера нужно заменить фактическим адресом. В этом варианте нет
   локального PIN, чтения SQLite, переноса остатков или резервного источника.
 - DEFAULT_CURRENCY по умолчанию USDT. Поддерживаются валюты из ledger.PRECISION.

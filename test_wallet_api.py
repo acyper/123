@@ -156,6 +156,39 @@ class AccountTests(unittest.TestCase):
                 self.api.balance(123)
             self.assertNotIn("private", str(err.exception))
 
+    def test_production_ui_without_account_service(self):
+        env = dict(ENV, ADMIN_TG_ID="123")
+        del env["API_BASE_URL"], env["API_TOKEN"]
+        cfg, handler, wallets = build_service(env)
+        self.assertIsNone(wallets)
+        tg = Mock()
+        bot.handle(tg, {"message": {"chat": {"type": "private", "id": 456}, "text": "/start"}}, cfg)
+        self.assertEqual(tg.call.call_args.args[0], "sendAnimation")
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                def get(path, auth=""):
+                    conn = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                    try:
+                        conn.request("GET", path, headers={"X-Telegram-Init-Data": auth})
+                        response = conn.getresponse()
+                        return response.status, response.read().decode()
+                    finally:
+                        conn.close()
+                ui = get("/")[1] + get("/account.js")[1]
+                for label in ("Баланс", "Вывод", "Заявка на вывод принята. Вывод обрабатывает оператор"):
+                    self.assertIn(label, ui)
+                for label in ("без реальных средств", "баланс · админ", "тест", "блокчейн", "режим кошелька"):
+                    self.assertNotIn(label, ui.lower())
+                self.assertEqual(get("/api/account")[0], 401)
+                status, payload = get("/api/account", signature(456))
+                self.assertEqual(status, 503)
+                self.assertEqual(json.loads(payload), {"error": "Сервис временно недоступен"})
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_production_routes(self):
         cfg, handler, _ = build_service(ENV)
         api = cfg["account_api"]

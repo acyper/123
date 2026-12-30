@@ -113,7 +113,7 @@ class BotTests(unittest.TestCase):
                          ["getChatMenuButton", "getMyCommands"])
 
     def test_start_accepts_runo_username(self):
-        for username in ("RunoApp", "runoapp"):
+        for username in ("RunoApp", "runoapp", "RunoAppBot"):
             with self.subTest(username=username):
                 api = Mock()
                 handle(api, {"message": {"chat": {"id": 123, "type": "private"},

@@ -118,7 +118,7 @@ async function refresh() {
     node("operations").replaceChildren(...rows);
     if (!rows.length) node("operations").textContent="Операций пока нет";
     if (next.diagnostics) {
-      diagnostics.textContent="Админ · Баланс и история API за "+next.diagnostics.overview_ms+" мс";
+      diagnostics.textContent="Админ · Загрузка баланса и истории за "+next.diagnostics.overview_ms+" мс";
       diagnostics.hidden=false;
     }
     account=next;

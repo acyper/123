@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.local.json"
 START_ANIMATION = ROOT / "assets" / "runo-start.mp4"
-BOT_USERNAMES = {"runoapp"}
+BOT_USERNAMES = {"runoapp", "runoappbot"}
 APP_LINK = "https://t.me/RunoApp?startapp"
 
 
@@ -164,7 +164,7 @@ def welcome(api, chat_id, cfg):
 
 
 def handle(api, update, cfg):
-    if cfg.get("test_owner"):
+    if cfg.get("test_owner") and cfg.get("account_api") is None:
         message = update.get("message", {})
         chat = message.get("chat", {})
         if chat.get("id") != cfg["test_owner"]:
