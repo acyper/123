@@ -117,16 +117,29 @@ function enterPin(mode) {
   status.setAttribute("role","status");
   const dots = el("div",undefined,"pin-dots");
   const keys = el("div",undefined,"pin-keys");
-  const logo = $(".brand svg").cloneNode(true);
+  const logo = el("div",undefined,"pin-gem");
+  logo.append($(".brand svg").cloneNode(true));
+  const sequence=changing ? ["current","new","repeat"] : ["new","repeat"];
+  const progress=el("div",undefined,"pin-steps");
+  if(mode!=="unlock")for (const stage of sequence)progress.append(el("i"));
+  const heading=el("div",undefined,"pin-heading");
+  heading.append(title,status);
   for (let i=0;i<4;i++) dots.append(el("i"));
-  panel.replaceChildren(logo,title,status,dots,keys,el("p",labelFor("Не сообщай PIN даже поддержке","Never share your PIN, even with support"),"muted small"));
+  panel.replaceChildren(logo,progress,heading,dots,keys,el("p",labelFor("Не сообщай PIN даже поддержке","Never share your PIN, even with support"),"muted small"));
   $("#dashboard").hidden = $("#navigation").hidden = $("#settings").hidden = true;
   panel.hidden = false;
   window.scrollTo(0,0);
   function render(error="") {
+    const changed=title.textContent!==titles[step];
     title.textContent = titles[step];
-    status.textContent = error || (step === "unlock" ? labelFor("Вход в кошелёк","Sign in") :
-      labelFor("4 цифры для всех твоих кошельков","4 digits for all your wallets"));
+    status.textContent = error || ({
+      unlock:labelFor("Вход в PiccoWallet","Sign in to PiccoWallet"),
+      current:labelFor("Подтверди смену кода","Confirm your current PIN"),
+      new:labelFor("4 цифры для всех твоих кошельков","4 digits for all your wallets"),
+      repeat:labelFor("Введи те же 4 цифры ещё раз","Enter the same 4 digits again")
+    })[step];
+    [...progress.children].forEach((bar,i)=>bar.classList.toggle("done",i<=sequence.indexOf(step)));
+    if(changed && !reducedMotion.matches)heading.animate([{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:225});
     status.classList.toggle("invalid",!!error);
     [...dots.children].forEach((dot,i)=>dot.classList.toggle("filled",i<digits.length));
     if (error && !reducedMotion.matches) dots.animate([0,-7,7,-4,4,0].map(x=>({transform:"translateX("+x+"px)"})),{duration:270});
@@ -182,7 +195,8 @@ function enterPin(mode) {
   for (const key of "123456789") keys.append(action(key,()=>press(key),"digit"));
   keys.append(changing ? action(tr("Назад"),()=>press("cancel"),"pin-back") : el("span"),
     action("0",()=>press("0"),"digit"));
-  const erase = action("⌫",()=>press("Backspace"),"erase");
+  const erase = action("",()=>press("Backspace"),"erase");
+  erase.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-7-7zM12 9l6 6m0-6-6 6"/></svg>';
   erase.setAttribute("aria-label",labelFor("Стереть","Delete"));
   keys.append(erase);
   document.addEventListener("keydown",keyboard);

@@ -29,7 +29,6 @@ ul { padding: 0; margin: 0; list-style: none; }
 .brand svg { flex: none; }
 .brand h1 { font-size: 1.25rem; letter-spacing: -.055em; }
 .brand h1 span { color: #b7c8dc; font-weight: 500; }
-.mode-badge { color: var(--muted); font-size: .73rem; white-space: nowrap; }
 main { padding: 15px 16px calc(92px + env(safe-area-inset-bottom)); }
 .panel, .empty { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 20px; }
 .shell:has(#welcome:not([hidden])) {
@@ -674,8 +673,6 @@ main:has(#pin-panel:not([hidden])) { padding-bottom:12px; }
 .stage-1 {color:#87ceff;background:#419aff20}
 .stage-2 {color:#58e5a1;background:#39cb8917}
 .transfer-loading {display:grid;place-items:center;align-content:center;gap:18px;min-height:180px;color:#bedff5}
-.transfer-loading::before {content:"";width:38px;height:38px;border:3px solid #264259;border-top-color:#95dcff;border-radius:50%}
-@media(prefers-reduced-motion:no-preference){.transfer-loading::before {animation:transfer-spin .85s linear infinite}}
 @keyframes transfer-spin {to{transform:rotate(360deg)}}
 .review-instructions {white-space:pre-line}
 .swap-done {color:#58e5a1}

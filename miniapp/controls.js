@@ -97,48 +97,127 @@ const adminLabels = {
   get unblock() { return tr("Разблокировать аккаунт"); }
 };
 
-async function adminPanel() {
-  const status = el("p", tr("Загружаем кошельки…"), "notice");
-  showSheet(tr("Админ-панель"), [status]);
+function adminTabs(labels, select, selected=0) {
+  const tabs=el("div",undefined,"admin-tabs");
+  labels.forEach((label,index)=>{
+    const button=action(label,()=>{
+      if(button.getAttribute("aria-pressed")==="true")return;
+      [...tabs.children].forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+      select(index);
+    },"admin-tab");
+    button.setAttribute("aria-pressed",String(index===selected));
+    tabs.append(button);
+  });
+  return tabs;
+}
+
+function adminSearch(placeholder) {
+  const input=el("input",undefined,"admin-search");
+  input.type="search";
+  input.placeholder=placeholder;
+  input.setAttribute("aria-label",placeholder);
+  input.autocomplete="off";
+  return input;
+}
+
+function adminDate(date) {
+  return new Date(date).toLocaleString(locale,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+}
+
+async function adminPanel(saved={}) {
+  const title=tr("Админ-панель");
+  const status=el("p",tr("Загружаем кошельки…"),"notice");
+  showSheet(title,[status]);
   try {
-    const result = await request("/api/admin/wallets");
-    if (!sheet.open || !status.isConnected) return;
-    const searchBox = el("input");
-    searchBox.type = "search";
-    searchBox.placeholder = tr("Имя, адрес или Telegram ID");
-    searchBox.setAttribute("aria-label", searchBox.placeholder);
-    const list = el("div", undefined, "sheet-list admin-list");
-    const count = new Set(result.wallets.map(wallet => wallet.telegram_id)).size;
-    const summary = el("p", tr("Аккаунты · ") + count + tr("     Кошельки · ") + result.wallets.length, "muted");
-    function filter() {
-      const term = searchBox.value.trim().replace(/^@/, "").toLowerCase();
-      const matches = result.wallets.filter(wallet =>
-        [wallet.username, wallet.address, String(wallet.telegram_id)].some(value => value.toLowerCase().includes(term)));
+    const result=await request("/api/admin/wallets");
+    if(!sheet.open || !status.isConnected)return;
+    const mine=result.wallets.filter(w=>w.telegram_id===result.owner);
+    const count=new Set(result.wallets.map(w=>w.telegram_id)).size;
+    const totals=Object.entries(result.totals).map(([c,v])=>formatAmount(v)+" "+c);
+    const balance=el("details",undefined,"admin-summary");
+    balance.append(el("summary",labelFor("Аккаунты","Accounts")+" "+count+"   ·   "+labelFor("Кошельки","Wallets")+" "+result.wallets.length),
+      el("p",tr("Мои кошельки · ")+mine.length+" · "+(balancesHidden?"•••":totals.join(" · ")||tr("Нулевой баланс"))));
+    const search=adminSearch(tr("Имя, адрес или Telegram ID"));
+    search.value=saved.query||"";
+    const list=el("div",undefined,"admin-list");
+    const more=action(tr("Показать ещё"),()=>{limit+=40;filter();});
+    let limit=saved.limit||40, scope=saved.scope||0;
+    const scopes=adminTabs([labelFor("Все","All"),labelFor("Мои","Mine"),labelFor("Блокировки","Blocked")],i=>{scope=i;limit=40;filter();},scope);
+    scopes.className="admin-scopes";
+    function filter(){
+      const term=search.value.trim().replace(/^@/,"").toLowerCase();
+      const matches=(scope===1?mine:result.wallets).filter(w=>
+        (scope!==2||w.blocked)&&[w.username,w.address,String(w.telegram_id)].some(v=>v.toLowerCase().includes(term)));
       list.replaceChildren();
-      for (const wallet of matches) {
-        const button = action("@" + wallet.username, () => adminWallet(wallet, result.owner), "secondary wallet-choice");
-        button.append(el("small", "ID " + wallet.telegram_id + (wallet.blocked ? tr(" · Заблокирован") : "")));
-        list.append(button);
+      for(const wallet of matches.slice(0,limit)){
+        const row=action("",()=>{
+          const position={query:search.value,scope,limit,scroll:sheetContent.scrollTop};
+          adminWallet(wallet,result.owner,()=>adminPanel(position));
+        },"admin-row");
+        row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id));
+        if(wallet.blocked)row.classList.add("blocked");
+        list.append(row);
       }
-      if (!matches.length) list.append(el("p", tr("Кошельки не найдены."), "muted"));
+      more.hidden=matches.length<=limit;
+      if(!matches.length)list.append(el("p",tr("Кошельки не найдены."),"muted"));
     }
-    searchBox.oninput = filter;
+    search.oninput=()=>{limit=40;filter();};
     filter();
-    const mine = result.wallets.filter(w => w.telegram_id === result.owner);
-    const totals = Object.entries(result.totals).map(([c,v]) => formatAmount(v)+" "+c);
-    const balance = el("p", tr("Мои кошельки · ")+mine.length+" · "+
-      (balancesHidden ? "•••" : totals.join(" · ") || tr("Нулевой баланс")), "muted");
-    const journal = action(tr("Журнал переводов"), () => adminJournal(mine), "primary");
-    const recent = el("div", undefined, "sheet-list");
-    showSheet(tr("Админ-панель"), [balance, journal, action("Заявки",()=>reviewAdmin()), recent, summary, searchBox, list]);
-    request("/api/admin/journal", {}).then(page => {
-      for (const entry of page.items.slice(0,3)) {
-        recent.append(journalRow(entry, () => adminJournal(mine, entry.id)));
-      }
-    }).catch(error => announce(recent,error.message,true));
-  } catch (error) {
-    announce(status, error.message, true);
+    const tabs=adminTabs([labelFor("Кошельки","Wallets"),labelFor("Журнал","Journal"),labelFor("Заявки","Requests")],i=>{
+      if(i===1)adminJournal(mine,tabs);
+      else if(i===2)reviewAdmin(tabs);
+      else showWallets();
+    });
+    function showWallets(){
+      showSheet(title,[tabs,balance,search,scopes,list,more]);
+      sheetContent.scrollTop=saved.scroll||0;
+    }
+    showWallets();
+  } catch(error) {
+    if(status.isConnected)recovery(status,error.message,()=>adminPanel(saved));
   }
+}
+
+function reviewAdmin(tabs){
+  const search=adminSearch(labelFor("Имя или номер заявки","Name or request number"));
+  const filter=el("select");
+  filter.setAttribute("aria-label",labelFor("Статус","Status"));
+  filter.append(new Option(labelFor("Все статусы","All statuses"),""),...[0,1,2].map(n=>new Option(reviewStage(n).textContent,n)));
+  const list=el("div",undefined,"admin-reviews");
+  const hint=el("p",labelFor("Завершение рассмотрения не подтверждает выплату.","Closing a review does not confirm payment."),"muted small");
+  const status=el("p","","notice");
+  let rows=[];
+  function render(){
+    list.replaceChildren();
+    const term=search.value.trim().replace(/^[@#]/,"").toLowerCase();
+    for(const r of rows){
+      if(filter.value!=="" && Number(filter.value)!==r.state)continue;
+      if(!r.username.toLowerCase().includes(term)&&!String(r.id).includes(term))continue;
+      const item=el("details"), summary=el("summary");
+      const date=adminDate(r.created.replace(" ","T")+"Z");
+      summary.append(el("strong","#"+r.id+" · @"+r.username),reviewStage(r.state),el("small",date+" · "+reviewText(r)));
+      item.append(summary);
+      if(r.state<2)item.append(action(r.state?labelFor("Завершить рассмотрение","Finish review"):labelFor("Взять в работу","Start review"),
+        ()=>load({id:r.id,state:r.state})));
+      list.append(item);
+    }
+    if(!list.childElementCount)list.append(el("p",labelFor("Нет заявок","No requests"),"muted"));
+  }
+  async function load(body){
+    if(list.inert)return;
+    list.inert=true;
+    announce(status,tr("Загружаем…"));
+    try{
+      rows=await request("/api/admin/reviews",body);
+      if(body)loadOverview(true);
+      announce(status,"");
+      render();
+    }catch(error){announce(status,error.message,true);}
+    finally{list.inert=false;}
+  }
+  filter.onchange=search.oninput=render;
+  showSheet(tr("Админ-панель"),[tabs,search,filter,hint,status,list]);
+  load();
 }
 
 const journalKinds = {
@@ -157,7 +236,7 @@ function journalRow(entry, open) {
   return row;
 }
 
-function adminJournal(mine, initialId) {
+function adminJournal(mine, tabs) {
   const form = el("form", undefined, "journal-form");
   const list = el("div", undefined, "sheet-list");
   const status = el("p", "", "notice");
@@ -165,8 +244,8 @@ function adminJournal(mine, initialId) {
   list.classList.add("journal-list");
   const filtersBox = el("details");
   filtersBox.append(el("summary",isEnglish ? "Filters" : "Фильтры"),form);
-  const content = [action(tr("К панели"), adminPanel),filtersBox,list,status,more];
-  const title = tr("Журнал переводов");
+  const content = [tabs,filtersBox,list,status,more];
+  const title = tr("Админ-панель");
   function field(tag, name, label, options) {
     const control = el(tag);
     control.name = name;
@@ -213,10 +292,10 @@ function adminJournal(mine, initialId) {
   }
   async function details(id) {
     const scroll = sheetContent.scrollTop;
-    const back = action(tr("К журналу"),()=>{
+    const back = action("‹  "+tr("К журналу"),()=>{
       showSheet(title,content);
       sheetContent.scrollTop = scroll;
-    });
+    },"admin-back");
     const box = el("div",undefined,"sheet-list");
     showSheet(tr("Операция №")+id,[back,box]);
     announce(box,tr("Загружаем…"));
@@ -239,47 +318,62 @@ function adminJournal(mine, initialId) {
   query.oninput = () => {clearTimeout(timer); timer=setTimeout(()=>load(true),250);};
   showSheet(title,content);
   load(true);
-  if (initialId) details(initialId);
+
 }
 
-async function adminWallet(wallet, owner) {
+async function adminWallet(wallet, owner, backToList) {
   const status = el("p", tr("Загружаем операции…"), "notice");
   showSheet("@" + wallet.username, [status]);
   try {
     const info = await request("/api/admin/wallets/" + encodeURIComponent(wallet.address));
     if (!sheet.open || !status.isConnected) return;
     const box = el("div", undefined, "sheet-list");
-    box.append(action(tr("Все кошельки"), adminPanel), el("code", wallet.address));
+    box.classList.add("admin-detail");
+    const back=action("‹  "+tr("Все кошельки"),backToList,"admin-back");
+    const identity=el("details",undefined,"admin-summary");
+    identity.append(el("summary","Telegram ID "+wallet.telegram_id),el("code",wallet.address));
+    box.append(back,identity);
     const balances = Object.entries(info.balances).map(([code, value]) => formatAmount(value) + " " + code);
-    box.append(el("p", balances.join(" · ") || tr("Нулевой баланс")));
+    box.append(el("p",balancesHidden?"•••":balances.join(" · ") || tr("Нулевой баланс"),"admin-amounts"));
     function manage(kind, operation) {
-      adminForm(wallet, owner, kind, operation);
+      adminForm(wallet, owner, kind, operation, backToList);
     }
-    box.append(action(tr("Начислить"), () => manage("credit"), "primary"), action(tr("Списать"), () => manage("debit")));
-    if (owner !== wallet.telegram_id) {
-      const kind = wallet.blocked ? "unblock" : "block";
-      box.append(action(adminLabels[kind], () => manage(kind)));
+    const tools=el("div",undefined,"admin-actions");
+    tools.append(action(tr("Начислить"),()=>manage("credit"),"primary"),action(tr("Списать"),()=>manage("debit")));
+    box.append(tools);
+    if(owner!==wallet.telegram_id){
+      const kind=wallet.blocked?"unblock":"block";
+      box.append(action(adminLabels[kind],()=>manage(kind),"admin-restrict"));
     }
-    box.append(el("h3", tr("Операции кошелька")));
+    const history=el("div",undefined,"admin-reviews");
+    const audit=el("div",undefined,"admin-reviews");
+    audit.hidden=true;
+    const switcher=adminTabs([labelFor("Операции","Operations"),labelFor("Действия","Audit log")],i=>{
+      history.hidden=i!==0;
+      audit.hidden=i!==1;
+    });
+    box.append(switcher,history,audit);
     for (const entry of info.history) {
-      const item = el("div", undefined, "audit-item");
+      const item = el("details");
       const parties = (entry.from ? "@" + entry.from : tr("Начисление")) + " → " +
         (entry.to ? "@" + entry.to : tr("Списание"));
-      item.append(el("strong", "№" + entry.id + " · " + formatAmount(entry.amount) + " " + entry.currency),
-        el("p", parties), el("small", new Date(entry.created_at).toLocaleString(locale)));
+      const summary=el("summary");
+      summary.append(el("strong","№"+entry.id+" · "+formatAmount(entry.amount)+" "+entry.currency),
+        el("small",adminDate(entry.created_at)),el("small",parties));
+      item.append(summary);
       if (entry.reason) item.append(el("p", entry.reason));
       if (entry.reversed || entry.reverses) {
         item.append(el("p", entry.reversed ? tr("Отменена") : tr("Отмена №") + entry.reverses));
       } else item.append(action(tr("Отменить операцию"), () => manage("reverse", entry)));
-      box.append(item);
+      history.append(item);
     }
-    if (!info.history.length) box.append(el("p", tr("Операций пока нет."), "muted"));
-    box.append(el("h3", tr("Журнал аккаунта")));
+    if (!info.history.length) history.append(el("p", tr("Операций пока нет."), "muted"));
+    if (!info.audit.length) audit.append(el("p", tr("Операций пока нет."), "muted"));
     for (const entry of info.audit) {
       const item = el("div", undefined, "audit-item");
       item.append(el("strong", adminLabels[entry.action] + (entry.entry ? " · №" + entry.entry : "")),
         el("p", entry.reason), el("small", new Date(entry.created_at).toLocaleString(locale)));
-      box.append(item);
+      audit.append(item);
     }
     showSheet("@" + wallet.username, [box]);
   } catch (error) {
@@ -287,7 +381,7 @@ async function adminWallet(wallet, owner) {
   }
 }
 
-function adminForm(wallet, owner, kind, entry) {
+function adminForm(wallet, owner, kind, entry, backToList) {
   const form = el("form", undefined, "sheet-list");
   const accountAction = kind === "block" || kind === "unblock";
   const subject = accountAction ? tr("Все кошельки Telegram ID ") + wallet.telegram_id : "@" + wallet.username;
@@ -313,7 +407,7 @@ function adminForm(wallet, owner, kind, entry) {
   const reason = field(tr("Основание"));
   reason.maxLength = 250;
   const submit = el("button", tr("Проверить"), "primary");
-  form.append(submit, action(tr("Назад"), () => adminWallet(wallet, owner)));
+  form.append(submit, action(tr("Назад"), () => adminWallet(wallet, owner, backToList)));
   form.onsubmit = event => {
     event.preventDefault();
     const body = { action: kind, address: wallet.address, reason: reason.value.trim(), request_id: crypto.randomUUID() };
@@ -338,7 +432,7 @@ function adminForm(wallet, owner, kind, entry) {
         const result = await request("/api/admin/actions", body);
         loadOverview();
         if (sheet.open && controls.isConnected) {
-          showSheet(tr("Выполнено"), [el("p", tr("Запись журнала №") + result.id), action(tr("К кошелькам"), adminPanel)]);
+          showSheet(tr("Выполнено"), [el("p", tr("Запись журнала №") + result.id), action(tr("К кошелькам"), backToList)]);
         }
       } catch (error) {
         announce(status, error.message, true);

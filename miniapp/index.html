@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d15">
   <title>PiccoWallet</title>
-  <link rel="stylesheet" href="/app.css?v=reviewtext1">
+  <link rel="stylesheet" href="/app.css?v=studio2">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=1">
+  <link rel="stylesheet" href="/wallet.css?v=studio2">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=wallet1"></script>
-  <script defer src="/controls.js?v=digits2"></script>
-  <script defer src="/preferences.js?v=wallet1"></script>
-  <script defer src="/app.js?v=wallet1"></script>
+  <script defer src="/language.js?v=studio2"></script>
+  <script defer src="/controls.js?v=studio2"></script>
+  <script defer src="/preferences.js?v=studio2"></script>
+  <script defer src="/app.js?v=studio2"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -38,7 +38,6 @@
       <div class="brand"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg><h1>Picco<span>Wallet</span></h1></div>
       <select hidden id="language" aria-label="Язык / Language"><option value="ru">RU</option><option value="en">EN</option></select>
       <button id="lang-chip" class="chip" type="button" aria-label="Язык / Language"></button>
-      <span class="mode-badge" id="demo" hidden>Демо</span>
       <button class="icon-button" id="settings" type="button" aria-label="Настройки" title="Настройки" hidden><span class="icon i-settings" aria-hidden="true"></span></button>
     </header>
 
@@ -47,9 +46,14 @@
       <section id="pin-panel" hidden></section>
       <section id="welcome" hidden>
         <div class="welcome-brand">
-          <svg width="106" height="106" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
-          <h1>PiccoWallet</h1>
-          <p>Внутренние переводы и обмен без подключения к блокчейну</p>
+          <div class="welcome-art" aria-hidden="true">
+            <div class="welcome-pass">
+              <svg width="56" height="56" viewBox="0 0 130 128"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
+              <i></i>
+            </div>
+          </div>
+          <h1>Picco<span>Wallet</span></h1>
+          <p>Один профиль для трёх кошельков. Переводы и обмен внутри PiccoWallet.</p>
         </div>
         <button id="welcome-create" class="primary" type="button">Создать новый кошелёк</button>
         <button id="welcome-language" type="button">
@@ -63,6 +67,15 @@
           <button type="button" class="icon-button" id="close-create" aria-label="Закрыть" autofocus><span class="icon i-x"></span></button>
         </div>
         <form class="registration" id="create" hidden>
+          <label class="public-name" for="username">Публичное имя для переводов</label>
+          <div class="handle-field">
+            <span aria-hidden="true">@</span>
+            <input id="username" required minlength="6" maxlength="12" placeholder="username"
+                   pattern="[A-Za-z][A-Za-z0-9_]{5,11}" autocomplete="off"
+                   autocapitalize="off" spellcheck="false" aria-describedby="hint">
+            <span id="handle-count" aria-hidden="true"></span>
+          </div>
+          <p id="hint" class="creation-help">6–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
           <div class="private-title">
             <input id="custom-emoji" placeholder="＋" aria-label="Свой эмодзи" autocomplete="off" spellcheck="false">
             <label>Название<input id="wallet-label" autocomplete="off" maxlength="64"></label>
@@ -70,13 +83,6 @@
           <div class="creation-meta"><span>Видно только тебе</span><span id="label-count">0 / 32</span></div>
           <div class="emoji-caption"><strong>Эмодзи</strong><button type="button" id="no-emoji">Без эмодзи</button></div>
           <div id="emoji-grid"></div>
-          <p class="creation-help">Для своего эмодзи нажми на значок слева от названия.</p>
-          <label class="public-name">Публичное имя для переводов
-            <input id="username" required minlength="6" maxlength="12" placeholder="@username"
-                   pattern="[A-Za-z][A-Za-z0-9_]{5,11}" autocomplete="off"
-                   autocapitalize="off" spellcheck="false" aria-describedby="hint">
-          </label>
-          <p id="hint" class="creation-help">6–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
           <p id="create-error" class="notice" role="alert"></p>
           <button class="primary" type="submit">Создать кошелёк</button>
         </form>
@@ -143,7 +149,7 @@
         </section>
         <section class="page-section" id="screen-services" aria-labelledby="services-title" hidden>
           <h2 id="services-title">Сервисы</h2>
-          <p class="review-context">Баланс и адрес действуют внутри PiccoWallet. Блокчейн не подключён.</p>
+          <p class="review-context">Баланс и адрес действуют только внутри PiccoWallet. Переводы в другие сети недоступны.</p>
           <div id="preferences"></div>
           <button type="button" class="secondary" id="admin" hidden>Админ-панель</button>
         </section>
@@ -218,6 +224,7 @@
   </template>
   <template id="transfer-template">
     <form class="transfer-form">
+      <p class="muted small">Переводы только внутри PiccoWallet</p>
       <label>Получатель<input name="recipient" maxlength="80" placeholder="@имя или адрес" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
       <label>Валюта<select name="currency" required></select></label>
       <label>Сумма<input name="amount" inputmode="decimal" maxlength="31" placeholder="0,00" required></label>

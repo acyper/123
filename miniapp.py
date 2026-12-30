@@ -244,7 +244,7 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             ):
                 raise RequestError(403, "Источник запроса не разрешён.")
             if demo and self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
-                raise RequestError(403, "Демо доступно только по локальному адресу.")
+                raise RequestError(403, "Тестовая версия доступна только по локальному адресу.")
             asset = self.path.partition("?")[0]
             if self.command == "GET" and asset in STATIC:
                 self.path = asset

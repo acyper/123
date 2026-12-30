@@ -112,11 +112,19 @@ function shortAddress(address) {
 }
 
 function showScreen(name) {
+  const previous=navButtons.findIndex(b=>b.hasAttribute("aria-current"));
+  const next=navButtons.findIndex(b=>b.dataset.screen===name);
   for (const button of navButtons) {
     const current = button.dataset.screen === name;
     $("#screen-" + button.dataset.screen).hidden = !current;
     if (current) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
+  }
+  if(next!==previous && !reducedMotion.matches){
+    const target=$("#screen-"+name);
+    target.getAnimations().forEach(a=>a.cancel());
+    target.animate([{opacity:.3,transform:"translateX("+Math.sign(next-previous)*16+"px)"},{opacity:1,transform:"none"}],
+      {duration:255,easing:"cubic-bezier(.18,.8,.25,1)"});
   }
   window.scrollTo(0, 0);
 }
@@ -331,8 +339,9 @@ function drawBalances() {
   if(!balancesHidden && split) number.replaceChildren(split[1],el("span",split[2]));
   number.classList.toggle("compact", number.textContent.length > 9);
   number.classList.toggle("long", number.textContent.length > 16);
-  const offline=labelFor("Блокчейн не подключён","No blockchain connection");
-  $("#balance-note").textContent=offline;
+  $("#balance-note").textContent=demoMode
+    ? labelFor("Локальная версия · тестовые данные","Local preview · test data")
+    : tr("Переводы только внутри PiccoWallet");
   const note=$("#price-status");
   note.textContent=balancesHidden?"":missing.length && pricesReady ?
     tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : "";
@@ -346,33 +355,6 @@ function reviewStage(state){
 function reviewText(r){
   return [r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
     balancesHidden?"•••":formatAmount(r.amount)+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
-}
-async function reviewAdmin(body){
-  try{
-    const rows=await request("/api/admin/reviews",body);
-    const box=el("div",undefined,"sheet-list");
-    const filter=el("select");
-    filter.setAttribute("aria-label",labelFor("Статус","Status"));
-    filter.append(new Option(labelFor("Все статусы","All statuses"),""),...[0,1,2].map(n=>new Option(reviewStage(n).textContent,n)));
-    const render=()=>{
-      box.replaceChildren();
-      for(const r of rows){
-        if(filter.value!=="" && Number(filter.value)!==r.state)continue;
-        const card=el("article",undefined,"review-record");
-        card.append(reviewStage(r.state),el("strong","#"+r.id+" · @"+r.username),
-          el("small",new Date(r.created.replace(" ","T")+"Z").toLocaleString(locale,{timeZone:"Europe/Moscow"})+" МСК"),
-          el("div",reviewText(r)));
-        if(r.state<2)card.append(action(r.state?labelFor("Завершить рассмотрение","Finish review"):labelFor("Взять в работу","Start review"),()=>reviewAdmin({id:r.id,state:r.state})));
-        box.append(card);
-      }
-      if(!box.childElementCount)box.append(el("p",labelFor("Нет заявок","No requests")));
-    };
-    filter.onchange=render;
-    render();
-    showSheet(labelFor("Заявки","Requests"),[action(tr("К панели"),adminPanel),filter,
-      el("p",labelFor("Завершение рассмотрения не подтверждает выплату.","Closing a review does not confirm payment."),"muted"),box]);
-    if(body)loadOverview(true);
-  }catch(e){showSheet("Заявки",[el("p",e.message)]);}
 }
 function drawHistory() {
   const items = (data?.history || []).filter(op=>!op.swap || op.direction==="out").map((operation) => {
@@ -415,7 +397,7 @@ function drawHistory() {
     const meta=attempt.masked+" · "+date.toLocaleString(locale);
     const detail=action("",()=>showSheet(title,[
       el("strong",amount+" · "+state),el("p",meta),
-      el("p",labelFor("Для вашего перевода нужна ручная проверка происхождения средств.\nОбратитесь в поддержку.","Your transfer requires a manual source-of-funds review.\nContact support."),"review-instructions"),
+      el("p",externalNotice(),"review-instructions"),
       el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."))
     ]),"history-detail");
     detail.append(el("strong",title+" · "+amount),el("b",state,"review-stage stage-0"),el("span",meta));
@@ -575,6 +557,8 @@ function receive() {
 }
 
 
+const externalNotice=()=>labelFor("Этот адрес вне PiccoWallet. Переводы в другие сети недоступны.","This address is outside PiccoWallet. Transfers to other networks are unavailable.");
+
 function transferForm(recipient = "", draft) {
   const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
   form.elements.recipient.value = recipient;
@@ -588,6 +572,7 @@ function transferForm(recipient = "", draft) {
     event.preventDefault();
     const status = form.querySelector(".notice");
     const button = form.querySelector("button");
+    if (button.disabled) return;
     button.disabled = true;
     announce(status, "");
     const fields = {
@@ -597,31 +582,35 @@ function transferForm(recipient = "", draft) {
       amount: form.elements.amount.value.trim().replace(",", "."),
     };
     form.setAttribute("aria-busy","true");
-    const loading=el("div",labelFor("Проверяем данные перевода","Checking transfer details"),"transfer-loading");
+    const loading=el("div",undefined,"transfer-loading");
+    const spinner=el("div",undefined,"transfer-orbit");
+    spinner.append($(".brand svg").cloneNode(true));
+    loading.append(spinner,el("strong",labelFor("Проверяем данные перевода","Checking transfer details")));
     loading.setAttribute("role","status");
     form.after(loading);
     form.hidden=true;
-    const started=performance.now();
+    const current=()=>sheet.open && !sheet.classList.contains("leaving") && form.isConnected && active?.address===fields.source;
     try {
-      const preview = await request("/api/transfers/preview", fields);
-      if (sheet.open && form.isConnected) showConfirmation(fields, preview);
+      // Run the real preview and the minimum transition in parallel, including errors.
+      const [result]=await Promise.allSettled([
+        request("/api/transfers/preview",fields),
+        new Promise(resolve=>setTimeout(resolve,3000))
+      ]);
+      if (!current()) return;
+      if (result.status==="rejected") throw result.reason;
+      showConfirmation(fields,result.value);
     } catch (error) {
-      if(error.code==="external_recipient" && sheet.open && form.isConnected){
-        if(demoMode){
-          loading.textContent=labelFor("Демо · проверка перевода","Demo · transfer check");
-          const remaining=13500-(performance.now()-started);
-          if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
-          if(!sheet.open || !form.isConnected || active?.address!==fields.source)return;
-        }
+      if(!current())return;
+      if(error.code==="external_recipient"){
         loadOverview(true);
         const panel=el("div",undefined,"sheet-list");
         panel.append(
           el("strong",labelFor("Перевод не отправлен","Transfer not sent")),
-          el("p",labelFor("Для вашего перевода нужна ручная проверка происхождения средств.\nОбратитесь в поддержку.\n\nСредства не списаны и не заблокированы.","Your transfer requires a manual source-of-funds review.\nContact support.\n\nNo funds were debited or frozen."),"review-instructions"),
-          action(labelFor("Связаться с поддержкой","Contact support"),support,"primary"),
-          action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields))
+          el("p",externalNotice(),"review-instructions"),
+          el("p",labelFor("Средства не списаны и не заблокированы.","No funds were debited or frozen."),"muted small"),
+          action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields),"primary")
         );
-        showSheet(labelFor("Требуется проверка средств","Source of funds review required"),[panel]);
+        showSheet(labelFor("Внешний перевод","External transfer"),[panel]);
         return;
       }
       announce(status, error.message, true);
@@ -663,12 +652,12 @@ function showConfirmation(draft, preview) {
     }
   }, "primary");
   actions.append(confirm, edit);
-  showSheet(tr("Подтверждение перевода"), [
-    el("p", tr("Получатель @") + preview.username),
-    el("p", formatAmount(preview.amount) + " " + preview.currency),
-    el("p", tr("Комиссия 0"), "muted small"),
-    status, actions,
-  ]);
+  const recap=el("div",undefined,"transfer-recap");
+  recap.append(assetLogo(preview.currency),
+    el("strong",formatAmount(preview.amount)+" "+preview.currency),
+    el("span",tr("Получатель @")+preview.username),
+    el("small",tr("Комиссия 0"),"muted"));
+  showSheet(tr("Подтверждение перевода"), [recap,status,actions]);
 }
 
 function scan() {
@@ -871,11 +860,25 @@ personalName.oninput = ()=>{
   personalName.value = [...personalName.value].slice(0,32).join("");
   $("#label-count").textContent = [...personalName.value].length+" / 32";
 };
-$("#username").oninput = event=>{
-  if (event.target.value.startsWith("@")) event.target.value = event.target.value.slice(1);
+function updateHandle(){
+  const input=$("#username");
+  input.value=input.value.replace(/^@/,"");
+  $("#handle-count").textContent=input.value.length+" / 12";
+  input.parentElement.classList.toggle("valid",input.validity.valid);
+  announce(createError,"");
+}
+$("#username").oninput=updateHandle;
+$("#username").onpaste=event=>{
+  const text=event.clipboardData?.getData("text").trim();
+  if(text?.startsWith("@")){
+    event.preventDefault();
+    $("#username").value=text.slice(1,13);
+    updateHandle();
+  }
 };
 function openCreation() {
   registration.reset();
+  updateHandle();
   personalName.placeholder = tr("Кошелёк")+" "+(wallets.length+1);
   personalName.oninput();
   selectEmoji("");
@@ -1013,8 +1016,6 @@ async function start() {
   try {
     const mode = await request("/api/mode");
     demoMode = mode.demo === true;
-    const badge = $("#demo");
-    badge.hidden = !mode.demo;
     if (!mode.demo && !walletSession) {
       const pinState = await request("/api/pin");
       announce(notice,"");
