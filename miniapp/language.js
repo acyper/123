@@ -151,7 +151,7 @@ const english = {
   "Название или тикер": "Name or ticker",
   "Разделы PiccoWallet": "PiccoWallet sections",
   "Закрыть": "Close",
-  "@имя или внутренний адрес": "@name or internal address",
+  "@имя или адрес": "@name or address",
   "Демо": "Demo",
   "Создать кошелёк": "Create wallet",
   "Имя кошелька": "Wallet name",

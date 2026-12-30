@@ -546,8 +546,7 @@ function transferForm(recipient = "", draft) {
         const panel=el("div",undefined,"sheet-list");
         panel.append(
           el("strong",labelFor("Перевод не отправлен","Transfer not sent")),
-          el("p",labelFor("Для перевода на внешний адрес требуется ручная проверка происхождения средств. Уточните порядок проверки в поддержке.","External transfers require a manual source-of-funds review. Contact support for the review process.")),
-          el("small",labelFor("Баланс не изменился. Не сообщайте PIN-код, коды из SMS или секретную фразу.","Balance unchanged. Never share your PIN, SMS codes or recovery phrase.")),
+          el("p",labelFor("Для вашего перевода нужна ручная проверка происхождения средств.\nОбратитесь в поддержку.\n\nСредства не списаны и не заблокированы.","Your transfer requires a manual source-of-funds review.\nContact support.\n\nNo funds were debited or frozen."),"review-instructions"),
           action(labelFor("Связаться с поддержкой","Contact support"),support,"primary"),
           action(labelFor("Изменить адрес","Edit address"),()=>transferForm(fields.recipient,fields))
         );
