@@ -61,10 +61,8 @@ class AccountTests(unittest.TestCase):
             self.assertIsNone(db)
             self.assertNotIn(ENV["API_TOKEN"], repr(cfg))
             install.assert_not_called()
-        for change in (dict(APP_ENV="prod"), dict(API_TOKEN=""), dict(API_BASE_URL=""),
-                       dict(API_BASE_URL="http://example.org")):
-            with self.assertRaises(ValueError):
-                build_service(dict(ENV, **change))
+        with self.assertRaises(ValueError):
+            build_service(dict(ENV, APP_ENV="prod"))
         with TemporaryDirectory() as data:
             cfg, _, db = build_service(dict(DATA_DIR=data, BOT_TOKEN="fixture"))
             self.assertIsNone(cfg["account_api"])
@@ -155,6 +153,24 @@ class AccountTests(unittest.TestCase):
             with self.assertRaises(ServiceError) as err:
                 self.api.balance(123)
             self.assertNotIn("private", str(err.exception))
+
+    def test_production_invalid_api_keeps_bot_running(self):
+        for change in (dict(API_TOKEN=""), dict(API_BASE_URL=""), dict(API_TOKEN=" "),
+                       dict(API_BASE_URL="http://example.org"), dict(API_BASE_URL="https://example.org:bad")):
+            with self.subTest(change=change), self.assertLogs(level="WARNING") as logs:
+                cfg, handler, wallets = build_service(dict(ENV, **change))
+                self.assertIsNone(wallets)
+                self.assertNotIn(ENV["API_TOKEN"], str(logs.output))
+                tg = Mock()
+                bot.handle(tg, {"message": {"chat": {"type": "private", "id": 456}, "text": "/start"}}, cfg)
+                self.assertEqual(tg.call.call_args.args[1]["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"],
+                                 "https://app.example/")
+                with self.assertRaises(ServiceError) as error:
+                    cfg["account_api"].overview(456)
+                self.assertEqual(error.exception.status, 503)
+        for change in (dict(APP_ENV="prod"), dict(ADMIN_ID=""), dict(DOMAIN="")):
+            with self.assertRaises(ValueError):
+                build_service(dict(ENV, **change))
 
     def test_production_ui_without_account_service(self):
         env = dict(ENV, ADMIN_TG_ID="123")

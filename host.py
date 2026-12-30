@@ -29,11 +29,13 @@ class UnavailableAccount:
 
 
 def build_service(env):
-    if (env.get("APP_ENV", "").strip().lower() == "production"
-            and not env.get("API_BASE_URL") and not env.get("API_TOKEN")):
-        api = UnavailableAccount()
-    else:
+    try:
         api = configured_api(env)
+    except ValueError:
+        if env.get("APP_ENV", "").strip().lower() != "production":
+            raise
+        logging.warning("Account API not configured or invalid. Starting bot and Mini App without account operations.")
+        api = UnavailableAccount()
     token = env["BOT_TOKEN"]
     admin = env.get("ADMIN_TG_ID") or env.get("ADMIN_IDS") or env.get("ADMIN_ID")
     owner = int(admin or (0 if api else "861993183"))
@@ -48,7 +50,7 @@ def build_service(env):
     support = bot.SUPPORT_USERNAME
     cfg = dict(token=token, test_owner=None if api else owner, admin_id=owner, support_username=support,
                mini_app_url=url, account_api=api)
-    logging.debug("Account source: %s", "HTTPS" if api else "SQLite")
+    logging.debug("Account service: %s", type(api).__name__ if api else "development")
     wallets = None
     if api is None:
         volume = Path(env.get("DATA_DIR", "/app/data"))
