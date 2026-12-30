@@ -199,6 +199,7 @@ function reviewAdmin(tabs){
       const date=adminDate(r.created.replace(" ","T")+"Z");
       summary.append(el("strong","#"+r.id+" · @"+r.username),reviewStage(r.state),el("small",date+" · "+reviewText(r)));
       item.append(summary,el("p","Telegram ID "+r.telegram_id,"muted small"));
+      if(r.kind==="sbp" && r.phone)item.append(el("p",labelFor("Телефон","Phone")+" · "+r.phone));
       if(r.state<2)item.append(action(labelFor("Отклонить","Reject"),()=>{
         if(window.confirm(labelFor("Отклонить заявку №","Reject request #")+r.id+"?"))load({id:r.id,state:r.state,reject:true});
       }));

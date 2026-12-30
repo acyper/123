@@ -77,14 +77,13 @@ def receipt(row, app_url):
     elif not row["receiver"]:
         title = "Списание администратором"
     else:
-        title = "Перевод отправлен" if outgoing else "Перевод получен"
+        title = "Внутренний перевод · отправлено" if outgoing else "Внутренний перевод · получено"
     sign = "" if own else "−" if outgoing else "+"
     amount = display_units(row["currency"], row["units"])
     currency = "GRAM (TON)" if row["currency"] == "GRAM" else row["currency"]
     lines = [f"<b>{title}</b>", f"<b>{sign}{amount} {currency}</b>", ""]
-    for label, name in (("От кого", row["sender_name"]), ("Кому", row["receiver_name"])):
-        if name:
-            lines.append(f"{label}  <code>@{escape(name)}</code>")
+    if row["receiver_name"]:
+        lines.append(f"Кому  <code>@{escape(row['receiver_name'])}</code>")
     stamp = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
     local = stamp.astimezone(timezone(timedelta(hours=3)))
     lines.extend(["", f"{local:%d.%m.%Y · %H:%M:%S} МСК"])
@@ -92,7 +91,7 @@ def receipt(row, app_url):
 
 
 def receipt_params(chat, text, app_url):
-    params = dict(chat_id=chat, text="Операция без реальных средств\n" + text, parse_mode="HTML")
+    params = dict(chat_id=chat, text=text, parse_mode="HTML")
     if app_url == bot.APP_LINK:
         params["reply_markup"] = {"inline_keyboard": [[
             {"text": "Открыть RunoWallet", "url": bot.APP_LINK}

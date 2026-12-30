@@ -113,6 +113,7 @@ function shortAddress(address) {
 }
 
 function showScreen(name) {
+  if(active && notice.textContent===tr("Перевод выполнен."))announce(notice,"");
   const previous=navButtons.findIndex(b=>b.hasAttribute("aria-current"));
   const next=navButtons.findIndex(b=>b.dataset.screen===name);
   for (const button of navButtons) {
@@ -130,31 +131,71 @@ function showScreen(name) {
   window.scrollTo(0, 0);
 }
 
-let prices = {};
+const fiatCodes = new Set(["RUB","UAH"]);
+const prices = {};
+const fiatHistory = {};
 let fetchingPrices = false;
 let pricesReady = false;
 
+function validQuote(rate) {
+  const age=Date.now()/1000-rate?.time;
+  return Number.isFinite(rate?.time) && age>=-60 && age<3600 && typeof rate?.price==="string" &&
+    /^\d{1,13}(?:\.\d{1,18})?$/.test(rate.price) && Number(rate.price)>0;
+}
+
+function mergeQuotes(batch){
+  for(const code of [...Object.keys(tokens),"EUR","GBP","CNY"]){
+    const value=batch?.[code];
+    if(!validQuote(value) || (validQuote(prices[code]) && prices[code].time>value.time))continue;
+    prices[code]=value;
+    if(!fiatCodes.has(code))continue;
+    const points=fiatHistory[code];
+    if(points.length && points.at(-1)[0]>=value.time)continue;
+    if(points.length>1 && points.at(-1)[0]-points.at(-2)[0]<300)points.pop();
+    points.push([value.time,value.price]);
+    fiatHistory[code]=points.filter(([t])=>t>value.time-86400).slice(-290);
+    remember("fx."+code,JSON.stringify(fiatHistory[code]));
+  }
+}
+
+for(const code of fiatCodes){
+  fiatHistory[code]=[];
+  try{
+    const rows=JSON.parse(preference("fx."+code,"[]"));
+    fiatHistory[code]=rows.filter(r=>Array.isArray(r) && Number.isFinite(r[0]) &&
+      r[0]>Date.now()/1000-86400 && r[0]<=Date.now()/1000 &&
+      typeof r[1]==="string" && /^\d{1,13}(?:\.\d{1,18})?$/.test(r[1]) && Number(r[1])>0).slice(-290);
+  }catch{}
+}
+try{mergeQuotes(JSON.parse(preference("quotes","{}")));}catch{}
+
 async function updatePrices() {
   if (fetchingPrices || document.hidden) return;
-  fetchingPrices = true;
+  fetchingPrices=true;
   try {
-    prices = await request("/api/prices");
+    mergeQuotes(await request("/api/prices"));
+    remember("quotes",JSON.stringify(prices));
   } catch {
-    // Keep recently received quotes during short network interruptions.
+    // A partial response or timeout must not erase recent quotes.
   } finally {
-    pricesReady = true;
-    fetchingPrices = false;
-    if (active) drawBalances();
-    if (sheet.open) sheetContent.firstElementChild?.refreshRates?.();
+    pricesReady=true;
+    fetchingPrices=false;
+    if(active)drawBalances();
+    if(sheet.open)sheetContent.firstElementChild?.refreshRates?.();
   }
 }
 
 function quote(code) {
-  const value = prices[code];
-  return value && Date.now()/1000 - value.time < 3600 ? value : null;
+  return validQuote(prices[code]) ? prices[code] : null;
+}
+
+function rateNumber(n){
+  return n.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:n<1?6:2});
 }
 
 function unitPrice(code, base = "USD") {
+  const price=quote(code);
+  if(price && base==="USD" && Number(price.price)<1)return "$"+rateNumber(Number(price.price));
   return dollars(usdValue(code,"1"),base);
 }
 
@@ -198,17 +239,20 @@ function assetLogo(currency) {
 
 function showRates() {
   const list = el("div", undefined, "sheet-list");
-  for (const code of Object.keys(tokens)) {
-    const rate = quote(code);
-    const item = ["RUB","UAH"].includes(code) ? el("div",undefined,"rate-row") :
-      action("",()=>marketSheet(code,data?.balances[code],assetLogo(code)),"rate-row");
-    const label = el("span",code);
-    label.append(el("small",tokens[code]));
-    const value = el("span",unitPrice(code));
-    if (rate) value.append(el("small",rate.source+" · "+new Date(rate.time*1000).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})));
-    item.append(assetLogo(code),label,value);
-    list.append(item);
-  }
+  list.refreshRates=()=>{
+    list.replaceChildren();
+    for (const code of Object.keys(tokens)) {
+      const rate = quote(code);
+      const item = action("",()=>marketSheet(code,data?.balances[code],assetLogo(code)),"rate-row");
+      const label = el("span",code);
+      label.append(el("small",tokens[code]));
+      const value = el("span",unitPrice(code));
+      if (rate) value.append(el("small",rate.source+" · "+new Date(rate.time*1000).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})));
+      item.append(assetLogo(code),label,value);
+      list.append(item);
+    }
+  };
+  list.refreshRates();
   showSheet(tr("Курсы в USD"),[list]);
 }
 
@@ -244,6 +288,10 @@ function refreshPreviews(){
   if(document.hidden)return;
   for(const target of visibleCharts){
     const code=target.dataset.asset;
+    if(fiatCodes.has(code)){
+      const graph=pricePath(fiatHistory[code]);
+      previews.set(code,{graph,expires:Date.now()+30000});
+    }
     const entry=previews.get(code);
     if(entry?.loading)continue;
     if(entry?.expires>Date.now()){
@@ -259,7 +307,14 @@ function refreshPreviews(){
     previews.set(code,{loading:true});
     activeCharts++;
     request("/api/chart/"+code+"/1",undefined,{retry:false})
-      .then(({points})=>previews.set(code,{graph:pricePath(points),expires:Date.now()+300000}))
+      .then(({points})=>{
+        previews.set(code,{graph:pricePath(points),expires:Date.now()+300000});
+        if(!quote(code) && points.length){
+          const [time,price]=points.at(-1);
+          mergeQuotes({[code]:{time,price,source:"Kraken"}});
+          if(quote(code) && active)drawBalances();
+        }
+      })
       .catch(()=>previews.set(code,{expires:Date.now()+120000}))
       .finally(()=>{activeCharts--; refreshPreviews();});
   }
@@ -283,8 +338,8 @@ function tokenRow(currency, amount) {
   money.classList.toggle("long",amountLength>10);
   money.classList.toggle("extra-long",amountLength>16);
   row.append(identity,money);
-  if (chartsEnabled && !["RUB","UAH"].includes(currency)) {
-    if(previewObserver && quote(currency) && !longPrice && amountLength<=10){
+  if (chartsEnabled) {
+    if(previewObserver && (!fiatCodes.has(currency) || fiatHistory[currency].length>=2)){
       const graph=document.createElementNS("http://www.w3.org/2000/svg","svg");
       graph.dataset.asset=currency;
       graph.setAttribute("viewBox","0 0 84 30");
@@ -393,8 +448,6 @@ function drawHistory() {
     row.dataset.time=date.getTime();
     row.append(el("strong","#"+r.id+" · "+reviewText(r)),reviewStage(r.state),el("span",
       (r.state === 1 ? labelFor("Вывод обрабатывает оператор","An operator is processing your withdrawal") : labelFor("Заявка на вывод","Withdrawal request"))+" · "+date.toLocaleString(locale)));
-    if(r.state<2 && supportUrl)row.append(action(labelFor("Написать в @RunoSup","Contact @RunoSup"),
-      ()=>support(reviewDraft(r,active.username)),"review-contact"));
     items.push(row);
   }
   for(const attempt of data?.attempts||[]){
@@ -575,40 +628,35 @@ function receive() {
 }
 
 
-function reviewDraft(r,user){
-  const amount=r.amount+(r.kind==="stars"?" Stars":" "+r.currency);
-  const title={external:"Внешний перевод",stars:"Telegram Stars",card:"Вывод на карту",sbp:"Вывод по СБП"}[r.kind];
-  return ["RunoWallet · Заявка №"+r.id,"Кошелёк @"+user,title+" · "+amount,r.destination].join("\n");
-}
-
-function reviewSaved(r,user){
-  const draft=reviewDraft(r,user);
-  showSheet(labelFor("Заявка №","Request #")+r.id,[
-    el("p",labelFor("Заявка на вывод принята. Вывод обрабатывает оператор","Request received for operator review.")),
-    el("p",draft,"review-draft"),
-    el("small",labelFor("Средства не списаны. Отправь подготовленное сообщение в поддержку самостоятельно.","No debit yet. Send the prepared message to support yourself."),"muted"),
-    action(labelFor("Написать в @RunoSup","Contact @RunoSup"),()=>support(draft),"primary"),
-    action(labelFor("Открыть историю","Open history"),()=>{sheet.close();showScreen("history");})
-  ]);
+function reviewSaved(r){
+  const title=r.kind==="external"?labelFor("Внешний перевод","External transfer"):tr("Вывод");
+  const history=action(labelFor("Открыть историю","Open history"),()=>{
+    sheet.close();
+    showScreen("history");
+  },"primary");
+  const summary=el("div",undefined,"request-summary");
+  summary.append(el("small",title),el("strong",r.amount+(r.kind==="stars"?" Stars":" "+r.currency)),el("span",r.destination));
+  const content=[el("p",labelFor("Заявка принята","Request received")),summary,history];
+  if(supportUrl)content.push(action(labelFor("Поддержка","Support"),()=>support(),"request-support"));
+  showSheet(labelFor("Заявка №","Request #")+r.id,content);
 }
 
 function externalRequest(fields){
-  const user=active.username;
   const body={source:fields.source,kind:"external",currency:fields.currency,amount:fields.amount,
     destination:fields.recipient,key:crypto.randomUUID()};
   const status=el("p","","notice");
-  const save=action(labelFor("Оставить заявку","Request review"),async()=>{
+  const save=action(labelFor("Подтвердить","Confirm"),async()=>{
     if(save.disabled)return;
     save.disabled=true;
     try{
       const {id}=await request("/api/reviews",body);
       loadOverview(true);
-      if(save.isConnected && sheet.open)reviewSaved({...body,id},user);
+      if(save.isConnected && sheet.open)reviewSaved({...body,id});
     }catch(error){announce(status,error.message,true);save.disabled=false;}
   },"primary");
   showSheet(labelFor("Внешний перевод","External transfer"),[
     el("strong",body.amount+" "+body.currency),el("code",body.destination,"review-draft"),
-    el("p",labelFor("Уточни сеть и адрес с оператором. Заявка не отправляет средства автоматически.","Confirm the network and address with support. No automatic transfer."),"muted"),
+    el("p",labelFor("Проверь адрес перед подтверждением.","Check the address before confirming."),"muted"),
     status,save,action(tr("Изменить"),()=>transferForm(fields.recipient,fields))
   ]);
 }
@@ -1101,8 +1149,6 @@ async function start() {
       if(preference("hidden","false")==="true" && !balancesHidden)toggleBalances();
       return;
     }
-    $("#balance-note").hidden = !(mode.demo || mode.trial);
-    $("#balance-note").textContent = mode.demo || mode.trial ? labelFor("Без реальных средств", "No real funds") : "";
     if (!mode.demo && !walletSession) {
       const pinState = await request("/api/pin");
       announce(notice,"");
@@ -1112,16 +1158,6 @@ async function start() {
     $("#change-pin").hidden = mode.demo;
     updatePrices();
     supportUrl = mode.support_url || "";
-    if (!mode.demo && !mode.trial && !$("#external-request")) {
-      const external=action("",()=>transferForm(),"payout");
-      external.id="external-request";
-      const label=el("span",labelFor("На внешний кошелёк","External wallet"));
-      label.append(el("small",labelFor("Заявка оператору","Operator review")));
-      const icon=el("b");
-      icon.append(el("span","","icon i-arrow-up-right"));
-      external.append(icon,label,el("span","›"));
-      $("#payouts").prepend(external);
-    }
     wallets = await request("/api/wallets");
     const access = request("/api/access").then(({ admin }) => {
       setAdminView(mode.demo === false && admin === true);
@@ -1155,7 +1191,7 @@ function marketSheet(code, amount, icon) {
   head.append(icon,pair,change);
   const card = el("section"), date = action("",()=>select(-1),"quote-date");
   const plot = el("canvas"), ticks = el("div"), tabs = el("div"), balance = el("footer");
-  const status = el("small"), retry = action(tr("Повторить"),()=>load(days));
+  const status = el("small"), retry = action(tr("Повторить"),async()=>{if(fiatCodes.has(code))await updatePrices();if(panel.isConnected)load(days);});
   plot.tabIndex = 0;
   plot.setAttribute("role","slider");
   plot.setAttribute("aria-label",tr("Цена по времени"));
@@ -1165,7 +1201,10 @@ function marketSheet(code, amount, icon) {
   panel.append(head,card,tabs,status,retry,balance);
   showSheet(tokens[code],[panel]);
   let days, points=[], index=-1, timer, version=0;
-  const labels = {1:tr("24 ч"),7:tr("7 дней"),30:tr("30 дней")};
+  const fiat=fiatCodes.has(code);
+  const inverse=el("small",undefined,"inverse-rate");
+  if(fiat)head.after(inverse);
+  const labels = fiat?{}:{1:tr("24 ч"),7:tr("7 дней"),30:tr("30 дней")};
   for (const d of Object.keys(labels)) tabs.append(action(labels[d],()=>load(d),"period"));
   const time = (t,full=false)=>new Date(t*1000).toLocaleString(locale,{
     ...(full||days!=="1"?{day:"numeric",month:"short"}:{}),
@@ -1176,8 +1215,8 @@ function marketSheet(code, amount, icon) {
     index=i;
     const n=points.length-1, j=i<0?n:i;
     const [stamp,value]=points[j];
-    price.textContent="$"+formatAmount(value);
-    date.textContent="Kraken · "+time(stamp,true)+(i<0?"":"  ↺");
+    price.textContent="$"+rateNumber(Number(value));
+    date.textContent=(fiat?code:"Kraken")+" · "+time(stamp,true)+(i<0?"":"  ↺");
     plot.setAttribute("aria-valuenow",j);
     plot.setAttribute("aria-valuetext",date.textContent+" "+price.textContent);
     const c=plot.getContext("2d"), w=plot.clientWidth,h=plot.clientHeight;
@@ -1226,7 +1265,20 @@ function marketSheet(code, amount, icon) {
     retry.hidden=true;
     status.hidden=!!points.length; status.textContent=tr("Загружаем цены Kraken…");
     try {
-      const result=await request("/api/chart/"+code+"/"+d);
+      if(fiat){
+        const rate=quote(code);
+        price.textContent=unitPrice(code);
+        inverse.textContent=rate?"1 USD = "+rateNumber(1/Number(rate.price))+" "+code:"";
+        if(!rate || fiatHistory[code].length<2){
+          card.hidden=balance.hidden=change.hidden=true;
+          status.hidden=false;
+          status.textContent=rate?rate.source+" · "+time(rate.time,true):tr("Нет курса");
+          retry.hidden=!!rate;
+          timer=setTimeout(()=>load(d),30000);
+          return;
+        }
+      }
+      const result=fiat?{points:fiatHistory[code]}:await request("/api/chart/"+code+"/"+d);
       if(id!==version||!panel.isConnected)return;
       const selected=points[index]?.[0];
       points=result.points;
@@ -1248,6 +1300,7 @@ function marketSheet(code, amount, icon) {
     }
     if(id===version&&panel.isConnected&&sheet.open)timer=setTimeout(()=>load(d),30000);
   }
+  if(fiat)panel.refreshRates=()=>load("1");
   load("1");
 }
 
@@ -1363,20 +1416,17 @@ function swapSheet() {
   showSheet(tr("Обмен"),[box]);
 }
 
-function testPhoneField(){
-  const field=el("div",undefined,"sheet-list");
-  const label=el("label",labelFor("Телефон","Phone"));
-  const input=Object.assign(el("input"),{type:"tel",inputMode:"tel",autocomplete:"off",
-    placeholder:"+7 (___) ___-__-__",spellcheck:false});
-  const help=el("small",labelFor("Используйте вымышленный номер. Он не сохраняется и не входит в заявку.",
-    "Use a fictional number. It is not saved or included in the request."));
+function sbpPhoneField(){
+  const field=el("div",undefined,"sbp-phone");
+  const label=el("label",labelFor("Телефон получателя","Recipient phone"));
+  const input=Object.assign(el("input"),{type:"tel",name:"phone",inputMode:"tel",autocomplete:"tel",
+    placeholder:"+7 (___) ___-__-__",required:true,spellcheck:false});
   const status=el("small","","review-hint");
-  help.id="phone-help";
   status.id="phone-validity";
   status.setAttribute("role","status");
-  input.setAttribute("aria-describedby","phone-help phone-validity");
+  input.setAttribute("aria-describedby",status.id);
   label.append(input);
-  field.append(label,help,status);
+  field.append(label,status);
   function format(raw,cursor){
     let digits=raw.replace(/\D/g,"");
     let count=raw.slice(0,cursor).replace(/\D/g,"").length;
@@ -1411,17 +1461,22 @@ function testPhoneField(){
     if(!e.cancelable||input.selectionStart!==input.selectionEnd||!/^deleteContent(Backward|Forward)$/.test(e.inputType))return;
     e.preventDefault();
     const step=e.inputType==="deleteContentBackward"?-1:1;
-    if(input.value.length<=4){format("",0);return;}
+    if(input.value.length<=4){format("",0);field.dispatchEvent(new Event("input",{bubbles:true}));return;}
     let i=input.selectionStart+(step<0?-1:0);
     while(i>=4&&i<input.value.length&&!/\d/.test(input.value[i]))i+=step;
-    if(i>=4&&i<input.value.length)format(input.value.slice(0,i)+input.value.slice(i+1),i);
+    if(i>=4&&i<input.value.length){
+      format(input.value.slice(0,i)+input.value.slice(i+1),i);
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    }
   };
-  sheet.addEventListener("close",()=>format("",0),{once:true});
-  return field;
+  return {field,number:()=>input.validity.valid && input.value.replace(/\D/g,"").length===11
+    ? "+"+input.value.replace(/\D/g,"") : ""};
 }
 
 function payoutSheet(kind,title){
   const t=labelFor, stars=kind==="stars";
+  const phone=kind==="sbp"?sbpPhoneField():null;
+  let submitting=false;
   const box=el("div",undefined,"sheet-list");
   const asset=assetPicker(t("Средства","Source asset"),"GRAM");
   const amount=el("input"), recipient=el("input"), region=el("select");
@@ -1447,18 +1502,20 @@ function payoutSheet(kind,title){
   hint.setAttribute("role","status");
   let count=0n;
   const key=crypto.randomUUID();
-  const submit=action(t("Оставить заявку","Request review"),async()=>{
-    if(!calculate()) return;
-    const user=active.username;
-    submit.disabled=true;
+  const submit=action(t("Подтвердить вывод","Confirm withdrawal"),async()=>{
+    if(submitting || !calculate()) return;
+    submitting=submit.disabled=true;
+    box.inert=true;
     try{
       const body={source:active.address,kind,currency:asset.select.value,
         amount:stars?String(count):amount.value.trim().replace(",","."),
         destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key};
+      if(phone)body.phone=phone.number();
       const {id}=await request("/api/reviews",body);
       loadOverview(true);
-      if(box.isConnected && sheet.open)reviewSaved({...body,id},user);
+      if(box.isConnected && sheet.open)reviewSaved({...body,id});
     }catch(e){announce(hint,e.message,true);submit.disabled=false;}
+    finally{submitting=box.inert=false;}
   },"primary");
   function calculate(){
     submit.disabled=true;
@@ -1504,7 +1561,7 @@ function payoutSheet(kind,title){
       receive.textContent=netLabel+"≈ "+displayEstimate(rub*.98)+" ₽";
       fee.textContent=t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
     }
-    submit.disabled=!!productionUI || stars&&!valid || kind==="sbp"&&!region.value;
+    submit.disabled=submitting || !!productionUI || stars&&!valid || !!phone&&(!region.value||!phone.number());
     if(overBalance(code,raw)){
       announce(hint,tr("Недостаточно средств."),true);
       submit.disabled=true;
@@ -1527,7 +1584,7 @@ function payoutSheet(kind,title){
       row.append(logo,el("span",id?name:t("Другой","Other")),choice);
       banks.append(row);
     }
-    if(!$("#balance-note").hidden)box.append(testPhoneField());
+    box.append(phone.field);
     box.append(banks);
   }
   if(kind==="card"){

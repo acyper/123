@@ -7,19 +7,18 @@
   <title>RunoWallet</title>
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css?v=runo6">
-  <link rel="stylesheet" href="/wallet.css?v=runo6">
+  <link rel="stylesheet" href="/wallet.css?v=runo9">
   <link rel="stylesheet" href="/account.css?v=2">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/account.js?v=3"></script>
-  <script defer src="/crystal.js?v=runo6"></script>
 </head>
 <body>
   <div class="shell">
     <header class="masthead">
       <div class="brand">
-        <button id="gem-trigger" type="button" aria-label="RunoWallet 3D" aria-haspopup="dialog">
+        <span class="brand-mark" aria-hidden="true">
           <img alt="" width="31" height="31" src="/runo.svg">
-        </button>
+        </span>
         <h1>Runo<span>Wallet</span></h1>
       </div>
       <button class="secondary" id="reload">Обновить</button>
@@ -48,13 +47,6 @@
       <section><h2>История</h2><ul id="operations"></ul></section>
     </main>
   </div>
-  <dialog id="gem-view" aria-labelledby="gem-title">
-    <header><h2 id="gem-title">Runo<span>Wallet</span></h2>
-      <button type="button" class="icon-button" id="gem-close" aria-label="Закрыть" autofocus><span class="icon i-x"></span></button>
-    </header>
-    <canvas tabindex="0" aria-label="RunoWallet 3D" aria-describedby="gem-guide"></canvas>
-    <footer><span id="gem-guide"></span><button type="button" id="gem-reset"></button></footer>
-  </dialog>
   <svg width="0" height="0" aria-hidden="true" class="brand-defs">
     <defs><path id="diamond" d="M27 5H103L130 32V56L100 88L80 60C93 58 101 50 101 38C101 24 91 16 75 16H37V76L54 94V61H61L88 101L65 125L0 56V32Z
            M54 30H74C81 30 85 33 85 39S81 48 74 48H54Z"/></defs>
