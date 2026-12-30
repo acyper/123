@@ -260,6 +260,24 @@ function drawBalances() {
   updateCard();
 }
 
+const converting = new Map();
+function reviewText(r){
+  const stage=labelFor(["Отправлена","В работе","Рассмотрение завершено"],["Submitted","In review","Review complete"])[r.state];
+  return [r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
+    balancesHidden?"•••":r.amount+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination,stage].join(" · ");
+}
+async function reviewAdmin(body){
+  try{
+    const rows=await request("/api/admin/reviews",body);
+    const box=el("div",undefined,"sheet-list");
+    for(const r of rows){
+      box.append(el("small","@"+r.username+" · "+r.created+" UTC"), el("strong",reviewText(r)));
+      if(r.state<2) box.append(action(r.state?"Завершить рассмотрение":"Взять в работу",()=>reviewAdmin({id:r.id,state:r.state})));
+    }
+    if(!rows.length) box.append(el("p","Нет заявок"));
+    showSheet("Заявки на рассмотрение",[box]);
+  }catch(e){showSheet("Заявки",[el("p",e.message)]);}
+}
 function drawHistory() {
   const items = (data?.history || []).filter(op=>!op.swap || op.direction==="out").map((operation) => {
     const outgoing = operation.direction === "out";
@@ -273,11 +291,17 @@ function drawHistory() {
     const date = new Date(operation.created_at).toLocaleString(locale);
     const row = el("li");
     const detail = action("",()=>transactionDetail(operation), "history-detail");
-    const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : "";
+    const state = operation.reversed ? tr("Отменена") : operation.reversal ? labelFor("Отмена операции","Reversal") : operation.swap?labelFor("Завершено","Completed"):"";
     detail.append(title, el("span", [state,description,date].filter(Boolean).join(" · ")));
     row.append(detail);
     return row;
   });
+  for(const r of [...(data?.reviews||[])].reverse()){
+    const row=el("li");
+    row.append(el("strong",reviewText(r)),el("span",new Date(r.created.replace(" ","T")+"Z").toLocaleString(locale)+labelFor(" · Без списания"," · No debit")));
+    items.unshift(row);
+  }
+  if(converting.has(active?.address)) items.unshift(el("li",converting.get(active.address),"estimate"));
   $("#history").replaceChildren(...items);
   $("#empty-history").hidden = !data || items.length > 0;
 }
@@ -977,6 +1001,11 @@ function marketSheet(code, amount, icon) {
   load("1");
 }
 
+function overBalance(code,raw){
+  if(!data?.balances || !/^\d{1,12}([.]\d{1,18})?$/.test(raw))return false;
+  const units=v=>{const [w,f=""]=v.split(".");return BigInt(w+f.padEnd(18,"0"));};
+  return units(raw)>units(data.balances[code]);
+}
 function assetPicker(label, start) {
   const row = el("label", label, "asset-choice");
   const select = el("select");
@@ -986,7 +1015,9 @@ function assetPicker(label, start) {
   const refresh = ()=>icon.replaceChildren(assetLogo(select.value));
   select.addEventListener("change",refresh);
   refresh();
-  row.append(icon,select);
+  const chip=el("span",undefined,"asset-chip");
+  chip.append(icon,select);
+  row.append(chip);
   return {row,select,refresh};
 }
 
@@ -1023,6 +1054,11 @@ function swapSheet() {
     info.textContent = t("Доступно · ","Available · ")+(balancesHidden?"•••":data?.balances[pay.select.value]??"—")+" "+pay.select.value;
     status.textContent="";
     submit.disabled=a===b || !Number.isFinite(n) || n<=0;
+    if(overBalance(a,amount.value.trim().replace(",","."))){
+      announce(status,tr("Недостаточно средств."),true);
+      submit.disabled=true;
+    }
+    if(converting.has(active.address)) submit.disabled=true;
     submit.textContent=t("Рассчитать","Get quote");
   }
   const submit = action("",async()=>{
@@ -1031,28 +1067,39 @@ function swapSheet() {
     const body=pending || {source:active.address, currency:pay.select.value,target:get.select.value,
       amount:amount.value.trim().replace(",","."),request_id:crypto.randomUUID()};
     submit.disabled=true;
-    const controls=[pay.select,get.select,amount,reverse];
-    if(confirming) controls.forEach(c=>c.disabled=true);
-    try {
-      const result=await request(confirming?"/api/swap":"/api/swap/preview",body);
-      if(confirming) loadOverview();
-      if(current!==version || !box.isConnected || !sheet.open) return;
-      if(confirming){
-        showSheet(tr("Обмен"),[el("strong","+"+result.receive+" "+body.target),el("p",tr("Выполнено"))]);
-        return;
+    if(confirming){
+      const address=body.source;
+      if(converting.has(address))return;
+      converting.set(address,t("Обмен в работе · ","Swap in progress · ")+body.currency+" → "+body.target);
+      sheet.close();
+      showScreen("history");
+      drawHistory();
+      try{
+        await request("/api/swap",body);
+        converting.delete(address);
+        if(active?.address===address)await loadOverview(true);
+      }catch(e){
+        converting.delete(address);
+        if(active?.address===address){
+          drawHistory();
+          announce($("#history-status"),e.message,true);
+        }
       }
+      return;
+    }
+    try {
+      const result=await request("/api/swap/preview",body);
+      if(current!==version || !box.isConnected || !sheet.open) return;
       output.textContent=result.receive+" "+body.target;
       pending={...body,receive:result.receive};
       announce(status,tr("Комиссия")+" · "+result.fee+" "+body.currency);
       submit.textContent=t("Получить ","Receive ")+result.receive+" "+body.target;
     } catch(e) {
       if(current===version){
-        if(confirming && /Курс изменился|Rate changed/.test(e.message)) reset();
         announce(status,e.message,true);
       }
     } finally {
       if(current===version) submit.disabled=false;
-      if(confirming) controls.forEach(c=>c.disabled=false);
     }
   },"primary");
   box.oninput=reset;
@@ -1071,10 +1118,12 @@ function payoutSheet(kind,title){
   amount.inputMode=stars?"numeric":"decimal";
   amount.placeholder=stars?"100":"0.00";
   field.append(amount);
+  if(kind==="sbp"){
+    region.append(...["Сбер","Т-Банк","ВТБ","Альфа-Банк","Другой"].map(v=>new Option(v,v)));
+  }
   if(kind==="card"){
     region.append(...[t("Украина","Ukraine"),t("Беларусь","Belarus"),t("Евросоюз","European Union")].map(v=>new Option(v,v)));
     region.setAttribute("aria-label",t("Регион","Region"));
-    box.append(region);
   }
   if(stars){
     recipient.placeholder="@username";
@@ -1088,23 +1137,23 @@ function payoutSheet(kind,title){
   profile.target="_blank";
   profile.rel="noopener noreferrer";
   const note=t("Предварительный расчёт. Выплаты не подключены. Средства не списываются.","Estimate only. Payouts are offline. No funds are debited.");
-  const submit=action(t("Оставить заявку","Request review"),()=>{
+  const key=crypto.randomUUID();
+  const submit=action(t("Оставить заявку","Request review"),async()=>{
     if(!calculate()) return;
-    const text=[t("Запрос на проверку доступности","Availability inquiry"),title,
-      kind==="card"?region.value:"",stars?"@"+recipient.value.trim().replace(/^@/,""):"",
-      cost.textContent,receive.textContent,fee.textContent,t("Без оплаты","Unpaid")].filter(Boolean).join(" / ");
-    const link=el("a",t("Написать @PiccoSupport","Contact @PiccoSupport"),"primary draft");
-    link.href="https://t.me/PiccoSupport?text="+encodeURIComponent(text);
-    link.onclick=e=>{
-      if(telegram?.openTelegramLink && telegram.initData){e.preventDefault();telegram.openTelegramLink(link.href);}
-    };
-    showSheet(t("Черновик заявки","Request draft"),[
-      el("strong",title),el("p",text,"estimate"),
-      el("p",t("Откройте чат поддержки, проверьте данные и отправьте сообщение. Дождитесь ответа модератора. Заявка ещё не отправлена.","Open support, review and send the message. Wait for a moderator. Draft not sent yet.")),
-      el("small",note),link]);
+    submit.disabled=true;
+    try{
+      await request("/api/reviews",{source:active.address,kind,currency:asset.select.value,
+        amount:amount.value.trim().replace(",","."),
+        destination:stars?"@"+recipient.value.trim().replace(/^@/,""):kind==="card"?["UA","BY","EU"][region.selectedIndex]:region.value,key});
+      loadOverview(true);
+      if(box.isConnected && sheet.open)showSheet(t("Заявка отправлена","Request submitted"),[
+        el("p",t("Статус доступен в истории. Модератор проверит возможность выплаты. Средства не списаны.","Track the review in History. No funds debited.")),
+        action(tr("Поддержка"),support,"primary")]);
+    }catch(e){announce(hint,e.message,true);submit.disabled=false;}
   },"primary");
   function calculate(){
     submit.disabled=true;
+    hint.dataset.error="false";
     const code=asset.select.value, raw=amount.value.trim().replace(",",".");
     const rate=code==="RUB"?1:Number(quote(code)?.price)/Number(quote("RUB")?.price);
     const user=recipient.value.trim().replace(/^@/,"");
@@ -1131,11 +1180,21 @@ function payoutSheet(kind,title){
     fee.textContent=stars?"1 Star = 1,30 ₽ · "+displayEstimate(rub)+" ₽":
       t("Комиссия 2% · ","Fee 2% · ")+displayEstimate(rub*.02)+" ₽";
     submit.disabled=stars&&!valid;
+    if(stars?rub/rate>Number(data?.balances[code]):overBalance(code,raw)){
+      announce(hint,tr("Недостаточно средств."),true);
+      submit.disabled=true;
+    }
     return !submit.disabled;
   }
   box.oninput=calculate;
   box.refreshRates=calculate;
-  box.append(asset.row,field,cost,receive,fee,hint,profile,el("small",note),submit);
+  box.append(asset.row,field,cost,receive,fee,hint,profile);
+  if(!stars){
+    const destination=el("label",kind==="card"?t("Регион","Region"):t("Банк получателя","Receiving bank"));
+    destination.append(region);
+    box.append(destination);
+  }
+  box.append(el("small",note),submit);
   calculate();
   showSheet(title,[box]);
 }

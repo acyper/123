@@ -171,6 +171,12 @@ class Wallets:
 
 def make_handler(wallets, token, demo=False, trial=False, support="", owner=None):
     ledger = Ledger(wallets)
+    with closing(wallets.connect()) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS reviews(
+            id INTEGER PRIMARY KEY, address TEXT NOT NULL REFERENCES wallets(address),
+            kind TEXT NOT NULL, currency TEXT NOT NULL, amount TEXT NOT NULL,
+            destination TEXT NOT NULL, state INTEGER NOT NULL DEFAULT 0,
+            created TEXT DEFAULT CURRENT_TIMESTAMP, key TEXT NOT NULL, UNIQUE(address,key))""")
     pin.install(wallets)
     admin = Admin(wallets, None if demo else owner)
 
@@ -258,6 +264,16 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 if self.path == "/api/access":
                     return self.respond(200, {"admin": admin.allowed(actor)})
                 admin.authorize(actor)
+                if self.path == "/api/admin/reviews":
+                    with closing(wallets.connect()) as db, db:
+                        if self.command == "POST":
+                            body = self.read_json()
+                            i, state = body.get("id"), body.get("state")
+                            if type(i) != int or not 0 < i < 2**63 or type(state) != int or state not in (0,1):
+                                raise RequestError(400, "Проверь заявку.")
+                            db.execute("UPDATE reviews SET state=state+1 WHERE id=? AND state=?", (i,state))
+                        return self.respond(200, [dict(r) for r in db.execute(
+                            "SELECT reviews.*, username FROM reviews JOIN wallets USING(address) ORDER BY state,id LIMIT 100")])
                 if self.command == "POST" and self.path == "/api/admin/journal":
                     return self.respond(200, admin.journal(actor, self.read_json()))
                 if self.command == "GET" and self.path == "/api/admin/wallets":
@@ -288,13 +304,57 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 except APIError:
                     raise RequestError(503, "Telegram")
                 return self.respond(200, {"id": result["id"]})
+            if self.path == "/api/reviews" and self.command == "POST":
+                from ledger import owned_wallet, amount_units, balance_units, REQUEST_ID
+                body = self.read_json()
+                address, kind, currency, amount, dest, key = [body.get(k) for k in
+                    ("source","kind","currency","amount","destination","key")]
+                if not all(isinstance(v,str) for v in (address,kind,currency,amount,dest,key)):
+                    raise RequestError(400, "Проверь заявку.")
+                if not REQUEST_ID.fullmatch(key) or currency not in PRECISION or not (
+                    kind == "stars" and re.fullmatch(r"@[A-Za-z][A-Za-z0-9_]{4,31}",dest)
+                    and re.fullmatch("[1-9][0-9]{0,6}",amount) or
+                    kind in ("card","sbp") and re.fullmatch(r"[0-9]{1,12}(?:[.][0-9]{1,2})?",amount)
+                    and dest in (("UA","BY","EU") if kind=="card" else ("Сбер","Т-Банк","ВТБ","Альфа-Банк","Другой"))):
+                    raise RequestError(400, "Проверь заявку.")
+                if kind=="stars":
+                    from fractions import Fraction
+                    rate = Fraction(1)
+                    if currency!="RUB":
+                        import market
+                        prices=market.usd_prices()
+                        if any(k not in prices or time.time()-prices[k]["time"]>120 for k in (currency,"RUB")):
+                            raise RequestError(503,"Нет свежего курса. Попробуй позже.")
+                        rate=Fraction(prices[currency]["price"])/Fraction(prices["RUB"]["price"])
+                    required=Fraction(int(amount)*13,10)*10**PRECISION[currency]/rate
+                else:
+                    required=amount_units(currency,amount)
+                with closing(wallets.connect()) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    owned_wallet(db,actor,address)
+                    check_active(db,actor)
+                    if required>balance_units(db,address)[currency]:
+                        raise RequestError(409,"Недостаточно средств.")
+                    if not db.execute("SELECT id FROM reviews WHERE address=? AND key=?",(address,key)).fetchone():
+                        if db.execute("SELECT count(*) FROM reviews WHERE address=? AND state<2",(address,)).fetchone()[0]>=5:
+                            raise RequestError(409,"Уже есть пять открытых заявок.")
+                        db.execute("INSERT INTO reviews(address,kind,currency,amount,destination,key) VALUES(?,?,?,?,?,?)",
+                                   (address,kind,currency,amount,dest,key))
+                return self.respond(200, {"ok":True})
             if self.command == "POST" and self.path in ("/api/swap", "/api/swap/preview"):
-                return self.respond(200, ledger.swap(actor, self.read_json(), self.path == "/api/swap"))
+                payload = self.read_json()
+                if self.path == "/api/swap":
+                    ledger.swap(actor, payload)
+                    time.sleep(5)
+                return self.respond(200, ledger.swap(actor, payload, self.path == "/api/swap"))
             if self.path not in {"/api/wallets", "/api/transfers", "/api/transfers/preview"} and not overview:
                 raise RequestError(404, "Страница не найдена.")
             account_id = actor
             if self.command == "GET" and overview:
                 result = ledger.overview(account_id, overview[1])
+                with closing(wallets.connect()) as db:
+                    result["reviews"] = [dict(r) for r in db.execute(
+                        "SELECT id,kind,currency,amount,destination,created,state FROM reviews WHERE address=? ORDER BY id DESC LIMIT 50",(overview[1],))]
                 for item in result["history"]:
                     item.pop("id", None)
                 return self.respond(200, result)

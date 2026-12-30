@@ -130,7 +130,7 @@ async function adminPanel() {
       (balancesHidden ? "•••" : totals.join(" · ") || tr("Нулевой баланс")), "muted");
     const journal = action(tr("Журнал переводов"), () => adminJournal(mine), "primary");
     const recent = el("div", undefined, "sheet-list");
-    showSheet(tr("Админ-панель"), [balance, journal, recent, summary, searchBox, list]);
+    showSheet(tr("Админ-панель"), [balance, journal, action("Заявки",()=>reviewAdmin()), recent, summary, searchBox, list]);
     request("/api/admin/journal", {}).then(page => {
       for (const entry of page.items.slice(0,3)) {
         recent.append(journalRow(entry, () => adminJournal(mine, entry.id)));
