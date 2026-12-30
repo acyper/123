@@ -22,7 +22,7 @@ function walletQR(address) {
   const canvas = el("canvas");
   const size = 10;
   canvas.width = canvas.height = (cells + 8) * size;
-  canvas.setAttribute("aria-label", tr("QR-код внутреннего адреса PiccoWallet"));
+  canvas.setAttribute("aria-label", tr("QR-код адреса PiccoWallet"));
   const context = canvas.getContext("2d");
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);

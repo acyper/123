@@ -26,7 +26,6 @@ let wallets = [];
 let active;
 let data;
 let supportUrl = "";
-let demoMode = false;
 let overviewVersion = 0;
 let balancesHidden = false;
 let sortByBalance = false;
@@ -339,9 +338,6 @@ function drawBalances() {
   if(!balancesHidden && split) number.replaceChildren(split[1],el("span",split[2]));
   number.classList.toggle("compact", number.textContent.length > 9);
   number.classList.toggle("long", number.textContent.length > 16);
-  $("#balance-note").textContent=demoMode
-    ? labelFor("Локальная версия · тестовые данные","Local preview · test data")
-    : tr("Переводы только внутри PiccoWallet");
   const note=$("#price-status");
   note.textContent=balancesHidden?"":missing.length && pricesReady ?
     tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : "";
@@ -512,7 +508,7 @@ function toggleBalances() {
 function receive() {
   const name = el("p", "@" + active.username, "muted");
   const address = el("code", active.address);
-  const messages = el("p", tr("Адрес действует внутри PiccoWallet."), "muted small");
+  const messages = el("p", tr("Не отправляй на этот адрес средства из других сетей."), "muted small");
   const buttons = el("div", undefined, "sheet-actions");
   buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
@@ -672,12 +668,12 @@ function scan() {
     return;
   }
   try {
-    telegram.showScanQrPopup({ text: tr("Наведи камеру на QR с внутренним адресом PiccoWallet.") }, (value) => {
+    telegram.showScanQrPopup({ text: tr("Наведи камеру на QR-код PiccoWallet.") }, (value) => {
       const address = value.trim();
       if (!/^(?:PiC[1-9A-HJ-NP-Za-km-z]{41}|PCW_[0-9A-F]{32})$/.test(address)) {
         telegram.closeScanQrPopup?.();
         showSheet(tr("Скан QR"), [
-          el("p", tr("В QR не найден внутренний адрес PiccoWallet."), "muted"),
+          el("p", tr("В QR-коде нет адреса PiccoWallet."), "muted"),
           qrUpload(), action(tr("Повторить"), scan),
         ]);
         return true;
@@ -1015,7 +1011,7 @@ async function start() {
   announce(notice, tr("Загружаем кошельки…"));
   try {
     const mode = await request("/api/mode");
-    demoMode = mode.demo === true;
+    $("#balance-note").hidden = !mode.demo;
     if (!mode.demo && !walletSession) {
       const pinState = await request("/api/pin");
       announce(notice,"");
@@ -1263,7 +1259,7 @@ function swapSheet() {
   },"primary");
   box.oninput=reset;
   box.refreshRates=()=>{if(!pending && !submit.disabled) reset();};
-  box.append(pay.row,amount,info,reverse,get.row,output,el("small",t("Внутренний обмен · комиссия 0,5%","Internal swap · 0.5% fee")),status,submit);
+  box.append(pay.row,amount,info,reverse,get.row,output,el("small",t("Комиссия 0,5%","0.5% fee")),status,submit);
   reset();
   showSheet(tr("Обмен"),[box]);
 }

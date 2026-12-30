@@ -9,10 +9,10 @@
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/wallet.css?v=studio2">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=studio2"></script>
-  <script defer src="/controls.js?v=studio2"></script>
+  <script defer src="/language.js?v=copy3"></script>
+  <script defer src="/controls.js?v=copy3"></script>
   <script defer src="/preferences.js?v=studio2"></script>
-  <script defer src="/app.js?v=studio2"></script>
+  <script defer src="/app.js?v=copy3"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -53,7 +53,7 @@
             </div>
           </div>
           <h1>Picco<span>Wallet</span></h1>
-          <p>Один профиль для трёх кошельков. Переводы и обмен внутри PiccoWallet.</p>
+          <p>До трёх кошельков в одном профиле</p>
         </div>
         <button id="welcome-create" class="primary" type="button">Создать новый кошелёк</button>
         <button id="welcome-language" type="button">
@@ -105,7 +105,7 @@
             </div>
 
             <p class="total" id="total" aria-live="polite">—</p>
-            <p class="balance-note" id="balance-note">Внутренний баланс</p>
+            <p class="balance-note" id="balance-note" hidden>Локальная версия · тестовые данные</p>
             <p class="balance-note" id="price-status"></p>
             <button class="wallet-picker" type="button" id="wallet-picker" aria-label="Выбрать кошелёк">
               <span class="icon i-wallet" aria-hidden="true"></span>
@@ -149,7 +149,6 @@
         </section>
         <section class="page-section" id="screen-services" aria-labelledby="services-title" hidden>
           <h2 id="services-title">Сервисы</h2>
-          <p class="review-context">Баланс и адрес действуют только внутри PiccoWallet. Переводы в другие сети недоступны.</p>
           <div id="preferences"></div>
           <button type="button" class="secondary" id="admin" hidden>Админ-панель</button>
         </section>
@@ -219,13 +218,12 @@
           <p>После удержания останется <b class="fee-net"></b></p>
         </div>
       </div>
-      <p class="fee-caption">Переводы внутри PiccoWallet бесплатны. Ставка применяется только в калькуляторе.</p>
+      <p class="fee-caption">Ставка применяется только в калькуляторе.</p>
     </div>
   </template>
   <template id="transfer-template">
     <form class="transfer-form">
-      <p class="muted small">Переводы только внутри PiccoWallet</p>
-      <label>Получатель<input name="recipient" maxlength="80" placeholder="@имя или адрес" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label>Получатель в PiccoWallet<input name="recipient" maxlength="80" placeholder="@имя или адрес" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
       <label>Валюта<select name="currency" required></select></label>
       <label>Сумма<input name="amount" inputmode="decimal" maxlength="31" placeholder="0,00" required></label>
       <p class="notice" role="status"></p>
