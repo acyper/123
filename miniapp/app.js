@@ -1274,7 +1274,7 @@ function swapSheet() {
 
 function testPhoneField(){
   const field=el("div",undefined,"sheet-list");
-  const label=el("label",labelFor("Телефон · тестовое поле","Phone · test field"));
+  const label=el("label",labelFor("Телефон","Phone"));
   const input=Object.assign(el("input"),{type:"tel",inputMode:"tel",autocomplete:"off",
     placeholder:"+7 (___) ___-__-__",spellcheck:false});
   const help=el("small",labelFor("Используйте вымышленный номер. Он не сохраняется и не входит в заявку.",

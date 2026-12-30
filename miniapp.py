@@ -150,9 +150,7 @@ class Wallets:
             raise RequestError(400, "Выбери один эмодзи.")
         if not isinstance(username, str) or not USERNAME.fullmatch(username):
             raise RequestError(400, "Введи 5–12 символов. Начни с латинской буквы. Можно добавить цифры и _.")
-        if len(username) == 5:
-            raise RequestError(409, "Это имя уже занято.")
-        if username.lower() in RESERVED:
+        if len(username) == 5 or username.lower() in RESERVED:
             raise RequestError(409, "Это имя зарезервировано. Выбери другое.")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")

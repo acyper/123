@@ -132,7 +132,7 @@ def welcome(api, chat_id, cfg):
     markup = keyboard(cfg)
     params = {"chat_id": chat_id, "reply_markup": markup}
     if cfg.get("test_owner"):
-        params["caption"] = "Тестовый кошелёк · Без реальных средств"
+        params["caption"] = "RunoWallet · Без реальных средств"
     cached = cfg.get("_start_file_id")
     if cached:
         try:
@@ -164,7 +164,7 @@ def handle(api, update, cfg):
             if (chat.get("type") == "private" and chat.get("id") and
                     message.get("text", "").lower().split("@")[0].split()[:1] == ["/start"]):
                 print("RunoApp: start denied by owner check", flush=True)
-                api.call("sendMessage", {"chat_id": chat["id"], "text": "Закрытое тестирование. Войдите с аккаунта владельца."})
+                api.call("sendMessage", {"chat_id": chat["id"], "text": "Доступ ограничен. Войдите с аккаунта владельца."})
             return
     callback = update.get("callback_query")
     if callback:
@@ -192,7 +192,7 @@ def handle(api, update, cfg):
         if cfg.get("test_owner"):
             print("RunoApp: owner start received", flush=True)
             return api.call("sendMessage", {"chat_id": chat["id"],
-                "text": "RunoWallet · Закрытое тестирование без реальных средств",
+                "text": "RunoWallet · Без реальных средств",
                 "reply_markup": keyboard(cfg)})
         welcome(api, chat["id"], cfg)
     elif cmd == "/support":

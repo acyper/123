@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#090d15">
   <title>RunoWallet</title>
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/app.css?v=runo1">
+  <link rel="stylesheet" href="/app.css?v=runo3">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=runo-test2">
+  <link rel="stylesheet" href="/wallet.css?v=runo3">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="/language.js?v=runo1"></script>
-  <script defer src="/controls.js?v=runo1"></script>
-  <script defer src="/preferences.js?v=runo1"></script>
-  <script defer src="/app.js?v=runo1"></script>
+  <script defer src="/language.js?v=runo3"></script>
+  <script defer src="/controls.js?v=runo3"></script>
+  <script defer src="/preferences.js?v=runo3"></script>
+  <script defer src="/app.js?v=runo3"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -70,12 +70,12 @@
           <label class="public-name" for="username">Публичное имя для переводов</label>
           <div class="handle-field">
             <span aria-hidden="true">@</span>
-            <input id="username" required minlength="6" maxlength="12" placeholder="username"
-                   pattern="[A-Za-z][A-Za-z0-9_]{5,11}" autocomplete="off"
+            <input id="username" required minlength="5" maxlength="12" placeholder="username"
+                   pattern="[A-Za-z][A-Za-z0-9_]{4,11}" autocomplete="off"
                    autocapitalize="off" spellcheck="false" aria-describedby="hint">
             <span id="handle-count" aria-hidden="true"></span>
           </div>
-          <p id="hint" class="creation-help">6–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
+          <p id="hint" class="creation-help">5–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.</p>
           <div class="private-title">
             <input id="custom-emoji" placeholder="＋" aria-label="Свой эмодзи" autocomplete="off" spellcheck="false">
             <label>Название<input id="wallet-label" autocomplete="off" maxlength="64"></label>
@@ -107,7 +107,7 @@
             </div>
 
             <p class="total" id="total" aria-live="polite">—</p>
-            <p class="balance-note" id="balance-note" hidden>Локальная версия · тестовые данные</p>
+            <p class="balance-note" id="balance-note" hidden>Локальная версия · Пример данных</p>
             <p class="balance-note" id="price-status"></p>
             <button class="wallet-picker" type="button" id="wallet-picker" aria-label="Выбрать кошелёк">
               <span class="icon i-wallet" aria-hidden="true"></span>
