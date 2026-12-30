@@ -466,11 +466,5 @@ button {letter-spacing:inherit}
   .admin-reviews details[open]>:not(summary) {animation:rise .19s ease-out}
 }
 
-body::after {
- content: "Без реальных средств";
- position: fixed; top: 0; left: 50%; transform: translateX(-50%);
- z-index: 2147483647; background: #193450; color: white; pointer-events: none;
- font: 11px/16px sans-serif; padding: 0 8px; border-radius: 0 0 7px 7px; white-space: nowrap;
-}
 
 .shell:has(#pin-panel:not([hidden])) .masthead .brand {visibility:hidden}
