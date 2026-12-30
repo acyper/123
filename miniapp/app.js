@@ -261,21 +261,38 @@ function drawBalances() {
 }
 
 const converting = new Map();
+function reviewStage(state){
+  return el("b",labelFor(["На рассмотрении","В работе","Завершено"],["Pending review","In progress","Completed"])[state],"review-stage stage-"+state);
+}
 function reviewText(r){
-  const stage=labelFor(["Отправлена","В работе","Рассмотрение завершено"],["Submitted","In review","Review complete"])[r.state];
   return [r.kind==="stars"?"Telegram":r.kind==="card"?labelFor("Карты","Cards"):labelFor("СБП","SBP"),
-    balancesHidden?"•••":r.amount+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination,stage].join(" · ");
+    balancesHidden?"•••":r.amount+(r.kind==="stars"?" Stars · ":" ")+r.currency,r.destination].join(" · ");
 }
 async function reviewAdmin(body){
   try{
     const rows=await request("/api/admin/reviews",body);
     const box=el("div",undefined,"sheet-list");
-    for(const r of rows){
-      box.append(el("small","@"+r.username+" · "+r.created+" UTC"), el("strong",reviewText(r)));
-      if(r.state<2) box.append(action(r.state?"Завершить рассмотрение":"Взять в работу",()=>reviewAdmin({id:r.id,state:r.state})));
-    }
-    if(!rows.length) box.append(el("p","Нет заявок"));
-    showSheet("Заявки на рассмотрение",[box]);
+    const filter=el("select");
+    filter.setAttribute("aria-label",labelFor("Статус","Status"));
+    filter.append(new Option(labelFor("Все статусы","All statuses"),""),...[0,1,2].map(n=>new Option(reviewStage(n).textContent,n)));
+    const render=()=>{
+      box.replaceChildren();
+      for(const r of rows){
+        if(filter.value!=="" && Number(filter.value)!==r.state)continue;
+        const card=el("article",undefined,"review-record");
+        card.append(reviewStage(r.state),el("strong","#"+r.id+" · @"+r.username),
+          el("small",new Date(r.created.replace(" ","T")+"Z").toLocaleString(locale,{timeZone:"Europe/Moscow"})+" МСК"),
+          el("div",reviewText(r)));
+        if(r.state<2)card.append(action(r.state?labelFor("Завершить рассмотрение","Finish review"):labelFor("Взять в работу","Start review"),()=>reviewAdmin({id:r.id,state:r.state})));
+        box.append(card);
+      }
+      if(!box.childElementCount)box.append(el("p",labelFor("Нет заявок","No requests")));
+    };
+    filter.onchange=render;
+    render();
+    showSheet(labelFor("Заявки","Requests"),[action(tr("К панели"),adminPanel),filter,
+      el("p",labelFor("Статусы относятся к рассмотрению заявки. Выплаты не подключены.","Review status only. Payouts unavailable."),"muted"),box]);
+    if(body)loadOverview(true);
   }catch(e){showSheet("Заявки",[el("p",e.message)]);}
 }
 function drawHistory() {
@@ -300,7 +317,7 @@ function drawHistory() {
   });
   for(const r of [...(data?.reviews||[])].reverse()){
     const row=el("li");
-    row.append(el("strong",reviewText(r)),el("span",new Date(r.created.replace(" ","T")+"Z").toLocaleString(locale)+labelFor(" · Без списания"," · No debit")));
+    row.append(el("strong",reviewText(r)),reviewStage(r.state),el("span",new Date(r.created.replace(" ","T")+"Z").toLocaleString(locale)+labelFor(" · Рассмотрение без выплаты"," · Review only, no payout")));
     items.unshift(row);
   }
   if(converting.has(active?.address)) items.unshift(el("li",converting.get(active.address),"estimate"));
