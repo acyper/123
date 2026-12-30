@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS admin_log (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS admin_target ON admin_log(target, id);
+CREATE TABLE IF NOT EXISTS first_receipts (
+    telegram_id INTEGER PRIMARY KEY,
+    receipt INTEGER NOT NULL UNIQUE REFERENCES ledger(id),
+    review INTEGER UNIQUE REFERENCES admin_log(id)
+);
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON admin_log
 BEGIN SELECT RAISE(ABORT, 'audit is immutable'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON admin_log
@@ -123,6 +128,17 @@ def resolve_recipient(db, source, recipient):
     return wallet
 
 
+def record_first_receipt(db, account_id, entry):
+    """Run in the posting transaction. Never enqueue historical balances on upgrade."""
+    db.execute("""
+        INSERT INTO first_receipts(telegram_id,receipt)
+        SELECT ?,? WHERE NOT EXISTS (
+            SELECT 1 FROM wallets w JOIN ledger l ON l.recipient=w.address
+            WHERE w.telegram_id=? AND l.id<?
+        ) ON CONFLICT(telegram_id) DO NOTHING
+    """, (account_id, entry, account_id, entry))
+
+
 def balance_units(db, address):
     balances = dict.fromkeys(PRECISION, 0)
     for row in db.execute(
@@ -180,7 +196,8 @@ class Ledger:
             db.execute("BEGIN IMMEDIATE")
             check_active(db, account_id)
             owned_wallet(db, account_id, source)
-            target = resolve_recipient(db, source, recipient)["address"]
+            receiver = resolve_recipient(db, source, recipient)
+            target = receiver["address"]
 
             previous = db.execute(
                 OPERATIONS + " WHERE ledger.source = ? AND ledger.request_id = ?",
@@ -196,6 +213,8 @@ class Ledger:
                 "INSERT INTO ledger (source, recipient, currency, units, request_id) VALUES (?, ?, ?, ?, ?)",
                 (source, target, currency, str(units), request_id),
             )
+            if receiver["telegram_id"] != account_id:
+                record_first_receipt(db, receiver["telegram_id"], entry.lastrowid)
             return operation_data(db.execute(OPERATIONS + " WHERE ledger.id = ?", (entry.lastrowid,)).fetchone())
 
     def swap(self, actor, body, commit=False):
@@ -272,7 +291,11 @@ class Ledger:
                  "reversed": bool(row["reversed"]), "reversal": bool(row["reversal"])}
                 for row in rows
             ]
+            first = db.execute("SELECT receipt,review FROM first_receipts WHERE telegram_id=?",
+                               (account_id,)).fetchone()
             for item in history:
+                if first and first["receipt"] == item["id"] and not item["reversed"]:
+                    item["receipt_review"] = "checked" if first["review"] else "pending"
                 if item["swap"] and item["direction"] == "out":
                     credit = db.execute(
                         "SELECT currency, units FROM swaps JOIN ledger ON id=credit WHERE debit=?",

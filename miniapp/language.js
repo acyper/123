@@ -1,4 +1,5 @@
 const english = {
+  "Поступление уже сверено или недоступно.": "The receipt has already been reviewed or is unavailable.",
   "Активы": "Assets",
   "До трёх кошельков в одном профиле": "Up to three wallets in one profile",
   "Получатель в PiccoWallet": "PiccoWallet recipient",

@@ -78,6 +78,11 @@ function setupPreferences() {
   syncChoices();
 }
 
+function reviewReceiptBadge(checked) {
+  return el("b",checked?labelFor("Сверено","Reviewed"):labelFor("На сверке","Pending review"),
+    "review-stage "+(checked?"stage-2":"stage-0"));
+}
+
 function transactionDetail(op) {
   const box = el("div",undefined,"receipt");
   const incoming = op.direction === "in";
@@ -100,6 +105,18 @@ function transactionDetail(op) {
     if (address) box.append(el("code",address));
   }
   box.append(el("p",tr("Комиссия")+" · "+formatAmount(op.fee)+" "+op.currency));
+  if(incoming && op.receipt_review && !op.reversed){
+    const checked=op.receipt_review==="checked";
+    const source=el("div",undefined,"first-receipt");
+    const heading=el("div",labelFor("Первое поступление","First receipt"),"receipt-heading");
+    heading.append(reviewReceiptBadge(checked));
+    source.append(heading,el("p",checked
+      ? labelFor("Источник сверен по журналу операций.","The source was reviewed against the ledger.")
+      : labelFor("Сверка источника не блокирует средства.","Reviewing the source does not place a hold on funds.")));
+    if (supportUrl) source.append(action(labelFor("Написать в поддержку","Contact support"),()=>support()));
+    box.classList.add("with-review");
+    box.append(source);
+  }
   showSheet(title,[box]);
 }
 
