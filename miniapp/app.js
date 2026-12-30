@@ -26,6 +26,7 @@ let wallets = [];
 let active;
 let data;
 let supportUrl = "";
+let demoMode = false;
 let overviewVersion = 0;
 let balancesHidden = false;
 let sortByBalance = false;
@@ -529,11 +530,18 @@ function transferForm(recipient = "", draft) {
     loading.setAttribute("role","status");
     form.after(loading);
     form.hidden=true;
+    const started=performance.now();
     try {
       const preview = await request("/api/transfers/preview", fields);
       if (sheet.open && form.isConnected) showConfirmation(fields, preview);
     } catch (error) {
       if(error.code==="external_recipient" && sheet.open && form.isConnected){
+        if(demoMode){
+          loading.textContent=labelFor("Демо · проверка перевода","Demo · transfer check");
+          const remaining=13500-(performance.now()-started);
+          if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+          if(!sheet.open || !form.isConnected || active?.address!==fields.source)return;
+        }
         loadOverview(true);
         const panel=el("div",undefined,"sheet-list");
         panel.append(
@@ -933,6 +941,7 @@ async function start() {
   announce(notice, tr("Загружаем кошельки…"));
   try {
     const mode = await request("/api/mode");
+    demoMode = mode.demo === true;
     const badge = $("#demo");
     badge.hidden = !mode.demo;
     if (!mode.demo && !walletSession) {
