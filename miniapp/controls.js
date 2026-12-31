@@ -126,6 +126,21 @@ function adminDate(date) {
   return new Date(date).toLocaleString(locale,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 }
 
+function adminRefresh(reload) {
+  const button=action("",()=>reload(),"admin-refresh secondary");
+  button.setAttribute("aria-live","polite");
+  const label=labelFor("Обновить","Refresh");
+  function state(loading,success=false) {
+    button.disabled=loading;
+    button.textContent=loading ? tr("Загружаем…") : label;
+    if(success) {
+      const time=new Date().toTimeString().slice(0,8);
+      button.textContent+=" · "+labelFor("Данные на ","As of ")+time;
+    }
+  }
+  return {button,state};
+}
+
 async function adminPanel(saved={}) {
   const title=tr("Админ-панель");
   const status=el("p",tr("Загружаем кошельки…"),"notice");
@@ -170,8 +185,10 @@ async function adminPanel(saved={}) {
       else if(i===2)reviewAdmin(tabs);
       else showWallets();
     });
+    const refresh=adminRefresh(()=>adminPanel({query:search.value,scope,limit,scroll:sheetContent.scrollTop}));
+    refresh.state(false,true);
     function showWallets(){
-      showSheet(title,[tabs,balance,search,scopes,list,more]);
+      showSheet(title,[tabs,refresh.button,balance,search,scopes,list,more]);
       sheetContent.scrollTop=saved.scroll||0;
     }
     showWallets();
@@ -209,20 +226,23 @@ function reviewAdmin(tabs){
     }
     if(!list.childElementCount)list.append(el("p",labelFor("Нет заявок","No requests"),"muted"));
   }
+  const refresh=adminRefresh(()=>load());
   async function load(body){
     if(list.inert)return;
     list.inert=true;
+    refresh.state(true);
     announce(status,tr("Загружаем…"));
     try{
       rows=await request("/api/admin/reviews",body);
       if(body)loadOverview(true);
       announce(status,"");
       render();
-    }catch(error){announce(status,error.message,true);}
+      refresh.state(false,true);
+    }catch(error){refresh.state(false);announce(status,error.message,true);}
     finally{list.inert=false;}
   }
   filter.onchange=search.oninput=render;
-  showSheet(tr("Админ-панель"),[tabs,search,filter,hint,status,list]);
+  showSheet(tr("Админ-панель"),[tabs,refresh.button,search,filter,hint,status,list]);
   load();
 }
 
@@ -250,7 +270,8 @@ function adminJournal(allWallets, tabs) {
   list.classList.add("journal-list");
   const filtersBox = el("details");
   filtersBox.append(el("summary",isEnglish ? "Filters" : "Фильтры"),form);
-  const content = [tabs,filtersBox,list,status,more];
+  const refresh=adminRefresh(()=>load(true));
+  const content = [tabs,refresh.button,filtersBox,list,status,more];
   const title = tr("Админ-панель");
   function field(tag, name, label, options) {
     const control = el(tag);
@@ -283,16 +304,19 @@ function adminJournal(allWallets, tabs) {
       cursor = null;
     }
     const current = ++version;
+    if(first) refresh.state(true);
     more.hidden = true;
     announce(status,tr("Загружаем операции…"));
     try {
       const page = await request("/api/admin/journal",{...filters,before:cursor,all_wallets:true});
       if (current !== version) return;
       for (const entry of page.items) list.append(journalRow(entry,()=>details(entry.id)));
+      if(first) refresh.state(false,true);
       cursor = page.next;
       more.hidden = !cursor;
       announce(status,list.children.length ? "" : tr("Операций не найдено."));
     } catch (error) {
+      if (first && current === version) refresh.state(false);
       if (current === version) recovery(status,error.message,()=>load(first));
     }
   }
