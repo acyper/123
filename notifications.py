@@ -81,6 +81,8 @@ def receipt(row, app_url):
     sign = "" if own else "−" if outgoing else "+"
     amount = display_units(row["currency"], row["units"])
     currency = "GRAM (TON)" if row["currency"] == "GRAM" else row["currency"]
+    if outgoing and row["sender"] and row["receiver"] and not own and not row["reverses"]:
+        currency += " 💎"
     lines = [f"<b>{title}</b>", f"<b>{sign}{amount} {currency}</b>", ""]
     if row["receiver_name"]:
         lines.append(f"Кому  <code>@{escape(row['receiver_name'])}</code>")
