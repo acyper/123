@@ -618,3 +618,79 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   color:#a5d9ff;background:#183754;border:1px solid #78caff36;border-radius:8px;
   font-size:12px;line-height:1.25;font-weight:650;letter-spacing:0;font-variant-numeric:tabular-nums;
 }
+
+/* Shared surfaces and controls */
+:root {
+  --ink:#080d16;
+  --panel:linear-gradient(125deg,#152235,#101928 70%);
+  --edge:1px solid #accfff20;
+  --lift:inset 0 1px #e1f4ff08,0 8px 22px -12px #000b;
+  --blue:#91d6ff;
+}
+.shell {background:radial-gradient(ellipse 100% 390px at 85% 0,#173252aa,transparent),var(--ink)}
+.brand h1 span {color:#abd7ff;font-weight:570}
+#settings,.tools .icon-button,.sheet-head .icon-button {
+  background:#18273a;border:var(--edge);box-shadow:inset 0 1px #ffffff08;color:#c4def9
+}
+.balance-card,.wallet-face {
+  background-image:linear-gradient(102deg,#081a35cf,#0f245412 65%,#62deff20),url('/ribbon.svg');
+  border-radius:23px;box-shadow:inset 0 0 0 1px #b4e5ff45,inset 0 2px #ffffff0c,0 14px 30px -14px #166cce55
+}
+#total,.card-value strong {font-weight:710;letter-spacing:-.045em}
+#total span {color:#bedbff}
+.wallet-picker,#currency-chip {background:#0b1c38ab;border:1px solid #dcf4ff30;border-radius:14px}
+.quick-actions button:nth-child(n) .action-icon {
+  border-radius:50%;background:linear-gradient(145deg,#243d59,#15243a);
+  box-shadow:inset 0 0 0 1px #bcddff22,inset 0 2px #ffffff08,0 6px 12px -6px #0009;color:#a6daff
+}
+.quick-actions button:first-child .action-icon {
+  color:#062744;background:linear-gradient(145deg,#b3f2ff,#56adff);
+  box-shadow:inset 0 1px #ffffff85,0 6px 19px -6px #389aff80
+}
+.quick-actions button {font-weight:590;color:#e0eaf8}
+.assets {border-top:0}
+.asset-head {color:#9baec7;padding-inline:12px}
+.token-list:not(:empty),.activity-group,.setting-group,#payouts .payout,.sheet .sheet-list,.review-receipt,.fx-panel,.request-summary {
+  background:var(--panel);border:var(--edge);box-shadow:var(--lift);border-radius:20px
+}
+.token-list:not(:empty) {padding:2px 11px}
+.token-list .token-row[role=button] {margin-inline:0;padding-inline:0;width:100%}
+.token-list .token-row + .token-row:before {left:50px;right:0;background:#abcfff15}
+.asset-title,.asset-amount strong,.activity-value strong {font-weight:650;letter-spacing:-.022em}
+.asset-amount,.activity-value,.market-trend,.review-receipt {font-variant-numeric:tabular-nums}
+.asset-label,.market-trend,.activity-copy time,#payouts .payout small {color:#a1b6cf}
+.page-section>h2 {letter-spacing:-.035em;margin-bottom:18px}
+.activity-day h3 {color:#adc4df;letter-spacing:.015em}
+.activity-open .activity-icon,#payouts .payout b {border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff0c}
+#payouts .payout {padding:16px;gap:14px}
+#payouts .payout span:last-child {color:#8eabc9;font-weight:400}
+.setting .wallet-glyph {box-sizing:content-box;padding:6px;border-radius:10px;background:#589fff16;color:#91cdff}
+.setting {font-weight:570}
+.sheet {background:linear-gradient(155deg,#17263b,#0d1624 50%);border:var(--edge);box-shadow:0 -16px 70px #0005}
+.sheet::backdrop {background:#020711b8;backdrop-filter:blur(5px)}
+.sheet input:not([type=radio]):not(#username),.sheet select:not(.asset-chip select) {
+  border-radius:14px;box-shadow:inset 0 2px 6px #0002
+}
+.sheet input:not([type=radio]):focus-visible,.sheet select:focus-visible,button:focus-visible {
+  outline:2px solid #75caff;outline-offset:2px
+}
+.sheet .primary,.primary,#welcome-create {
+  background:linear-gradient(115deg,#98e2ff,#69b6ff);color:#082440;
+  box-shadow:inset 0 1px #ffffff66,0 7px 18px -8px #339bff80;border-radius:16px
+}
+.sheet .secondary,.secondary {border-radius:16px;background:#1a293d;color:#d9ecff}
+.bottom-nav {background:#0e1929f5;padding:6px 7px calc(6px + env(safe-area-inset-bottom))}
+.bottom-nav::before {content:none}
+.bottom-nav button[aria-current=page] {
+  background:linear-gradient(135deg,#203e5d,#172e49);color:#99dbff;
+  border-radius:16px;box-shadow:inset 0 0 0 1px #83cbff1c
+}
+@media(max-width:360px) {
+  .token-list:not(:empty) {padding-inline:6px}
+  .setting .wallet-glyph {padding:3px}
+  #payouts .payout {padding:12px;gap:10px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .quick-actions .action-icon,.payout,.primary,.secondary,.bottom-nav button {transition:transform .15s ease,color .18s ease}
+  .payout:active,.primary:active,.secondary:active,.bottom-nav button:active {transform:scale(.975)}
+}

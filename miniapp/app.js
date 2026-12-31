@@ -1,4 +1,4 @@
-const UI_VERSION = "12";
+const UI_VERSION = "13";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
