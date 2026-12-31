@@ -158,7 +158,6 @@ const english = {
   "Имя кошелька": "Wallet name",
   "6–12 символов. Начни с латинской буквы. Можно добавить цифры и _. Имя закрепляется навсегда.": "6–12 characters. Start with a Latin letter. Digits and _ are allowed. Names are permanent.",
   "Общий баланс": "Total balance",
-  "Баланс · Админ": "Balance · Admin",
   "ID кошелька RunoWallet": "RunoWallet ID",
   "Курсы": "Rates",
   "Токены": "Tokens",

@@ -210,7 +210,8 @@ class AccountTests(unittest.TestCase):
                     self.assertEqual(get(asset)[0], 200)
                 for label in ("Баланс", "Вывод", "Заявка на вывод принята. Вывод обрабатывает оператор"):
                     self.assertIn(label, ui)
-                self.assertIn('id="admin-balance-title" hidden', ui)
+                self.assertIn('id="balance-title"', ui)
+                self.assertNotIn("Баланс · Админ", ui)
                 for label in ("без реальных средств", "тест", "блокчейн", "режим кошелька"):
                     self.assertNotIn(label, ui.lower())
                 self.assertEqual(get("/api/account")[0], 401)

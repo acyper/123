@@ -1,4 +1,4 @@
-const UI_VERSION = "19";
+const UI_VERSION = "20";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -27,7 +27,6 @@ let wallets = [];
 let active;
 let data;
 let supportUrl = "";
-let adminView = false;
 let productionUI;
 let overviewVersion = 0;
 let balancesHidden = false;
@@ -1244,7 +1243,7 @@ function updateCard() {
   $("#card-total").textContent = $("#total").getAttribute("aria-label") || $("#total").textContent;
   $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
   $("#card-total").classList.toggle("long", $("#total").classList.contains("long"));
-  $("#card-note").textContent = [tr(adminView ? "Баланс · Админ" : "Баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
+  $("#card-note").textContent = [tr("Баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
 }
 
 $("#open-card").onclick = () => {
@@ -1307,9 +1306,6 @@ reducedMotion.addEventListener("change", levelCard);
 
 // Presentation only. Server routes check the authenticated Telegram account.
 function setAdminView(enabled) {
-  adminView = enabled;
-  $("#balance-title").hidden = enabled;
-  $("#admin-balance-title").hidden = !enabled;
   $("#admin").hidden = !enabled;
   $("#admin").onclick = enabled ? () => adminPanel() : null;
   updateCard();
