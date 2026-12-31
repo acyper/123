@@ -77,7 +77,7 @@ def receipt(row, app_url):
     elif not row["receiver"]:
         title = "Списание администратором"
     else:
-        title = "Внутренний перевод · отправлено" if outgoing else "Внутренний перевод · получено"
+        title = "Отправлено" if outgoing else "Получено"
     sign = "" if own else "−" if outgoing else "+"
     amount = display_units(row["currency"], row["units"])
     currency = "GRAM (TON)" if row["currency"] == "GRAM" else row["currency"]
