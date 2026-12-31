@@ -853,9 +853,6 @@ function transferForm(recipient = "", draft) {
   form.querySelector(".recipient-label").textContent = labelFor("Имя в RunoWallet или адрес","RunoWallet name or address");
   form.elements.recipient.maxLength=128;
   const button = form.querySelector('[type="submit"]');
-  button.before(el("small",labelFor(
-    "По имени или внутреннему адресу — перевод между кошельками. Для внешнего адреса можно создать заявку оператору.",
-    "Use a wallet name or internal address to transfer. External addresses require operator review."),"muted"));
   form.elements.recipient.value = recipient;
   form.elements.amount.pattern="[0-9]+([.,][0-9]{1,2})?";
   const picker = form.querySelector(".transfer-currency");
