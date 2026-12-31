@@ -6,20 +6,23 @@
   <meta name="theme-color" content="#090d15">
   <title>RunoWallet</title>
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/app.css?v=visual15">
+  <link rel="stylesheet" href="/app.css?v=visual18">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=visual17">
+  <link rel="stylesheet" href="/wallet.css?v=visual18">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/language.js?v=visual13"></script>
-  <script defer src="/controls.js?v=visual17"></script>
-  <script defer src="/preferences.js?v=visual17"></script>
+  <script defer src="/controls.js?v=visual18"></script>
+  <script defer src="/preferences.js?v=visual18"></script>
   <link rel="stylesheet" href="/account.css?v=visual13">
   <script defer src="/account.js?v=visual17"></script>
-  <script defer src="/app.js?v=visual17-1"></script>
+  <script defer src="/app.js?v=visual18"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
     <defs>
+      <path id="glyph-complete" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6"/>
+      <path id="glyph-declined" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9l6 6m0-6-6 6"/>
+      <path id="glyph-clock" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/>
       <path id="glyph-activity" d="M2 12h5l3-8 4 16 3-8h5"/>
       <path id="glyph-globe" d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18m-9-9c-5 5-5 13 0 18 5-5 5-13 0-18Z"/>
       <path id="glyph-percent" d="M5 19 19 5M10 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm10 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
@@ -28,7 +31,6 @@
       <path id="glyph-copy" d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M5 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/>
       <path id="glyph-lock" d="M7 10V7a5 5 0 1 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm6 4v3"/>
       <path id="glyph-chart" d="M4 20v-6m6 6V9m6 11v-4m5 4V9M3 9l7-6 6 7 5-6"/>
-      <path id="glyph-snow" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10l3-1V6m10 0v3l3 1M4 14l3 1v3m10 0v-3l3-1"/>
 
       <path id="glyph-out" d="M5 19 18.5 5.5M7 5.5h11.5V17"/>
       <path id="glyph-in" d="M19 5 5.5 18.5M17 18.5H5.5V7"/>
@@ -49,10 +51,60 @@
         <stop offset=".46" stop-color="#389bfa"/>
         <stop offset="1" stop-color="#1b55db"/>
       </linearGradient>
+      <!-- Full-bleed card illustrations, reused in theme previews and wallet details. -->
+      <linearGradient id="polar-sky" x2="0.9" y2="1">
+        <stop stop-color="#080f2b"/><stop offset=".54" stop-color="#173665"/><stop offset="1" stop-color="#1b947f"/>
+      </linearGradient>
+      <linearGradient id="polar-veil" x1=".42" y1="0" x2=".5" y2="1">
+        <stop stop-color="#5956f9" stop-opacity=".05"/><stop offset=".45" stop-color="#22d2df" stop-opacity=".35"/>
+        <stop offset=".86" stop-color="#42fbbc" stop-opacity=".85"/><stop offset="1" stop-color="#a8ffe1"/>
+      </linearGradient>
+      <linearGradient id="polar-violet" x1="0" x2=".3" y2="1">
+        <stop stop-color="#9457eb" stop-opacity="0"/><stop offset="1" stop-color="#8f99ff" stop-opacity=".88"/>
+      </linearGradient>
+      <linearGradient id="dusk-sky" x1=".4" y1="0" x2=".68" y2=".88">
+        <stop stop-color="#422239"/><stop offset=".54" stop-color="#c8584b"/><stop offset=".94" stop-color="#ffb466"/>
+      </linearGradient>
+      <radialGradient id="sun-haze">
+        <stop stop-color="#ffe690"/><stop offset="1" stop-color="#ff7240" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="card-shade">
+        <stop stop-color="#040815" stop-opacity=".65"/><stop offset=".54" stop-color="#09081b" stop-opacity=".45"/>
+        <stop offset=".86" stop-color="#121028" stop-opacity="0"/>
+      </linearGradient>
+      <g id="scene-aurora">
+        <path fill="url(#polar-sky)" d="M0 0h400v220H0z"/>
+        <path fill="url(#polar-violet)" d="M-15 -40H420V31C360 152 283 35 234 110Q185 156 -15 184Z"/>
+        <path fill="url(#polar-veil)" d="M-15 -36H436V31C353 180 309 11 222 102C162 165 82 96 -15 183Z"/>
+        <path fill="url(#polar-veil)" opacity=".74" d="M-10 -52H407V77C335 171 284 54 214 126Q145 170 -10 142Z"/>
+        <path fill="none" stroke="#adfff4" opacity=".58" d="M126 139C235 123 243 56 316 86S379 78 420 55"/>
+        <path fill="none" stroke="#a8e8ff" opacity=".26" d="M184 126C256 91 250 65 323 94S392 79 417 56"/>
+        <path fill="#d9ffff" d="M66 33h2v2h-2zM184 56h2v2h-2zM219 26h1v1h-1zM244 44h2v2h-2zM300 24h1v1h-1zM370 30h2v2h-2zM318 119h2v2h-2zM381 104h1v1h-1zM202 89h1v1h-1zM283 34l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+        <path fill="#1a4166" d="M0 155L80 106L158 151L225 131L263 148L315 115L332 128L359 118L400 145V220H0Z"/>
+        <path fill="#356e8b" d="M277 140L315 115L332 128L312 121L302 136L301 128Z"/>
+        <path fill="#102741" d="M0 137L102 159L194 130L274 162L340 144L400 111V220H0Z"/>
+        <path fill="#09192f" d="M0 156L155 167L298 171L362 148L400 143V220H0Z"/>
+        <path fill="#53ebcd" opacity=".21" d="M205 176L380 174L294 180L321 183L248 184L300 181Z M272 191H337L245 195Z"/>
+        <path fill="url(#card-shade)" d="M0 0h400v220H0z"/>
+      </g>
+      <g id="scene-sunset">
+        <path fill="url(#dusk-sky)" d="M0 0h400v220H0z"/>
+        <circle cx="316" cy="111" r="118" fill="url(#sun-haze)"/>
+        <g fill="none" stroke="#ffe0ac" opacity=".32" stroke-width=".8">
+          <circle cx="316" cy="111" r="56"/><circle cx="316" cy="111" r="65"/><circle cx="316" cy="111" r="77"/>
+        </g>
+        <circle cx="316" cy="111" r="44" fill="#ffedba"/>
+        <path fill="#ffdda5" opacity=".62" d="M309 89L391 86L346 91Z M229 73L315 71L282 74Z M300 101L384 99L341 103Z"/>
+        <path fill="#c15f45" d="M0 150L183 143L240 114L276 123L320 112L340 118L386 93L400 96V220H0Z"/>
+        <path fill="#8f3742" d="M0 130Q67 105 145 146T305 138Q342 123 400 112V220H0Z"/>
+        <path fill="#60283a" d="M0 140Q90 126 191 152T331 149Q375 129 400 130V220H0Z"/>
+        <path fill="#371e32" d="M0 148C114 122 131 203 237 170S314 175 400 153V220H0Z"/>
+        <path fill="#24172b" d="M0 183Q117 157 246 191Q301 209 400 170V220H0Z"/>
+        <path fill="url(#card-shade)" d="M0 0h400v220H0z"/>
+      </g>
       <path id="diamond" fill="url(#ice)" fill-rule="evenodd"
         d="M27 5H103L130 32V56L100 88L80 60C93 58 101 50 101 38C101 24 91 16 75 16H37V76L54 94V61H61L88 101L65 125L0 56V32Z
            M54 30H74C81 30 85 33 85 39S81 48 74 48H54Z"/>
-    <path id="snowcap" transform="translate(0 4)" fill="#effaff" d="M7 25Q9 12 23 10Q28 -3 44 2Q55 -7 69 1Q80 -4 92 3Q114 0 121 18Q112 23 104 18Q99 17 99 24Q96 32 91 23L89 15Q76 11 67 14L39 13Q34 13 34 21Q30 30 25 21Q17 27 7 25Z"/>
     </defs>
   </svg>
   <template id="unlock-intro">
@@ -101,7 +153,7 @@
   </template>
   <div class="shell">
     <header class="masthead">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg></span><h1>Runo<span>Wallet</span></h1></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg></span><h1>Runo<span>Wallet</span></h1></div>
       <select hidden id="language" aria-label="Язык / Language"><option value="ru">RU</option><option value="en">EN</option></select>
       <button id="lang-chip" class="chip" type="button" aria-label="Язык / Language"></button>
       <button class="icon-button" id="settings" type="button" aria-label="Настройки" title="Настройки" hidden><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-settings"/></svg></button>
@@ -114,7 +166,7 @@
         <div class="welcome-brand">
           <div class="welcome-art" aria-hidden="true">
             <div class="welcome-pass">
-              <svg width="56" height="56" viewBox="0 0 130 128"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
+              <svg width="56" height="56" viewBox="0 0 130 128"><use href="#diamond"/></svg>
               <i></i>
             </div>
           </div>
@@ -256,7 +308,7 @@
     <div id="card-stage">
       <div class="wallet-face">
         <svg class="card-gem" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>
-        <div class="card-brand"><svg width="24" height="24" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>RunoWallet</div>
+        <div class="card-brand"><svg width="24" height="24" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg>RunoWallet</div>
         <div class="card-value">
           <strong id="card-total"></strong>
           <p id="card-note"></p>

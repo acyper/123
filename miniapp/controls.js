@@ -619,26 +619,52 @@ function refreshHistoryControls(items){
   more.setAttribute("aria-pressed",String(count>0));
   more.lastChild.textContent=count?String(count):"";
 }
+function historyChoice(form,key,title,values){
+  const currency=key==="currency";
+  const icons={in:"in",out:"out",review:"withdraw",swap:"swap",reverse:"history",transfer:"wallet",
+    new:"star",processing:"clock",pending:"clock",failed:"declined",rejected:"declined",cancelled:"history",
+    done:"complete",paid:"complete",confirmed:"complete",reviewed:"eye"};
+  const items=[...new Set(["",...values,historyOptions[key]])].filter(code=>code!=null).map(code=>{
+    const token=currency && Object.hasOwn(tokens,code);
+    return {
+      code,label:!code?labelFor("Все","All"):historyLabels[code]?labelFor(...historyLabels[code]):code,
+      name:token?tokens[code]:"",
+      icon:()=>token?assetLogo(code):glyph(!code?"grid":code==="Stars"?"star":icons[code]||"activity")
+    };
+  });
+  const field=el("div",undefined,"history-choice");
+  const input=Object.assign(el("input"),{type:"hidden",name:key});
+  const button=action("",()=>openChoicePanel(title,items,input.value,code=>{
+    select(code);
+    haptic("selection");
+  },currency),"choice-trigger");
+  button.setAttribute("aria-haspopup","dialog");
+  function select(code){
+    const option=items.find(item=>item.code===code)||items[0];
+    input.value=option.code;
+    button.replaceChildren(el("span",option.label),el("i",undefined,"icon i-chevron-down"));
+    if(currency && code)button.prepend(option.icon());
+    button.setAttribute("aria-label",title+", "+option.label);
+    button.classList.toggle("chosen",!!code);
+  }
+  select(historyOptions[key]||"");
+  field.append(el("span",title),button,input);
+  form.append(field);
+}
 function historySheet(){
   const form=el("form",undefined,"history-fields");
   form.autocomplete="off";
   function field(key,title,values,type){
+    if(values)return historyChoice(form,key,title,values);
     const label=el("label",title);
-    const input=el(values?"select":"input");
+    const input=el("input");
     input.name=key;
-    if(values){
-      input.append(new Option(labelFor("Все","All"),""));
-      for(const value of new Set([...values,historyOptions[key]])){
-        if(value)input.append(new Option(historyLabels[value]?labelFor(...historyLabels[value]):value,value));
-      }
-    }else{
-      input.type=type;
-      if(type==="text"){
-        input.inputMode="decimal";
-        input.placeholder="0,00";
-        input.pattern="[0-9]+([.,][0-9]{1,18})?";
-        input.maxLength=32;
-      }
+    input.type=type;
+    if(type==="text"){
+      input.inputMode="decimal";
+      input.placeholder="0,00";
+      input.pattern="[0-9]+([.,][0-9]{1,18})?";
+      input.maxLength=32;
     }
     input.value=historyOptions[key]||"";
     label.append(input);

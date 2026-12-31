@@ -1,4 +1,4 @@
-const UI_VERSION = "17";
+const UI_VERSION = "18";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -78,9 +78,8 @@ async function request(path, body, {retry=true}={}) {
     ? tr("Нет связи с сервером. Если ошибка повторится, открой кошелёк заново через бота.")
     : tr("Ответ не получен. Проверь результат операции перед повтором."));
   const payload = await response.json().catch(() => null);
-  if ([401,423].includes(response.status) && walletSession) {
-    walletSession = "";
-    location.reload();
+  if (walletSession && ([401,423].includes(response.status) || (path==="/api/wallets" && response.status===403))) {
+    lockNow();
   }
   if (!response.ok || payload === null) {
     throw Object.assign(new Error(tr(payload?.error) || tr("Сервер не ответил. Попробуй ещё раз.")),{code:payload?.code});
@@ -786,9 +785,15 @@ function externalRequest(fields){
 }
 
 function openTransferCurrencies(selected, choose) {
+  const options=Object.entries(tokens).map(([code,name])=>({code,label:code,name,icon:()=>assetLogo(code)}));
+  openChoicePanel(labelFor("Выберите валюту","Choose currency"),options,selected,choose,true);
+}
+
+function openChoicePanel(title,options,selected,choose,searchable=false) {
   const panel = el("dialog",undefined,"sheet currency-panel");
   const heading = el("div",undefined,"sheet-head");
-  const title = labelFor("Выберите валюту","Choose currency");
+  if(searchable)panel.style.setProperty("--choices",options.length);
+  else panel.classList.add("short-choices");
   panel.setAttribute("aria-label",title);
   const close = action("",()=>panel.close(),"icon-button");
   close.setAttribute("aria-label",tr("Закрыть"));
@@ -805,24 +810,25 @@ function openTransferCurrencies(selected, choose) {
   const empty = el("p",labelFor("Валюта не найдена","No currency found"),"muted");
   empty.setAttribute("role","status");
   empty.hidden = true;
-  const rows = Object.entries(tokens).map(([code,name])=>{
+  const rows = options.map(({code,label,name,icon})=>{
     const row = action("",()=>{
       choose(code);
       panel.close();
     },"currency-option");
     row.dataset.code = code;
-    row.append(assetLogo(code),el("strong",code),el("span",name));
+    row.append(icon(),el("strong",label));
+    if(name)row.append(el("span",name));
     if (code===selected) row.setAttribute("aria-current","true");
     list.append(row);
     return row;
   });
   filter.oninput = ()=>{
     const query = filter.value.trim().toLowerCase();
-    const exact = Object.hasOwn(tokens,query.toUpperCase());
+    const exact = options.some(item=>item.code===query.toUpperCase());
     for (const row of rows) {
       const code = row.dataset.code;
       row.hidden = exact ? code !== query.toUpperCase() :
-        !code.toLowerCase().includes(query) && !tokens[code].toLowerCase().includes(query);
+        !row.textContent.toLowerCase().includes(query);
     }
     empty.hidden = rows.some(row=>!row.hidden);
     list.scrollTop = 0;
@@ -836,11 +842,13 @@ function openTransferCurrencies(selected, choose) {
     }
     if (!["ArrowDown","ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    if (event.key==="ArrowUp" && index===0) filter.focus();
+    if (event.key==="ArrowUp" && index===0) (searchable?filter:close).focus();
     else if (index<0 && event.key==="ArrowUp") visible.at(-1)?.focus();
     else visible[index+(event.key==="ArrowDown"?1:-1)]?.focus();
   };
-  panel.append(heading,searchBox,list,empty);
+  panel.append(heading);
+  if(searchable)panel.append(searchBox);
+  panel.append(list,empty);
   closeOnBackdrop(panel,()=>panel.close());
   panel.onclose = ()=>panel.remove();
   document.body.append(panel);
@@ -1318,6 +1326,7 @@ async function start() {
       if(preference("hidden","false")==="true" && !balancesHidden)toggleBalances();
       return;
     }
+    if (!mode.demo && !walletSession) await resumeSession();
     if (!mode.demo && !walletSession) {
       const pinState = await request("/api/pin");
       announce(notice,"");
@@ -1330,6 +1339,7 @@ async function start() {
     updatePrices();
     supportUrl = mode.support_url || "";
     wallets = await request("/api/wallets");
+    if (!mode.demo && !walletSession) return;
     const access = request("/api/access").then(({ admin }) => {
       setAdminView(mode.demo === false && admin === true);
     }).catch(() => setAdminView(false));

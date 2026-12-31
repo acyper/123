@@ -78,12 +78,6 @@ function setupPreferences() {
   line(account,"lock",labelFor("Изменить PIN-код","Change PIN"),()=>enterPin("change"),"change-pin");
   line(account,"lock",labelFor("Автоблокировка","Auto-lock"),lockSheet,"lock-setting");
   $("#lock-setting").hidden=true;
-  document.body.classList.toggle("winter",preference("winter","false")==="true");
-  line(account,"snow",labelFor("Новогоднее оформление","Holiday theme"),e=>{
-    const enabled = document.body.classList.toggle("winter");
-    remember("winter",String(enabled));
-    e.currentTarget.setAttribute("aria-checked",String(enabled));
-  },"winter-switch",document.body.classList.contains("winter"));
   syncChoices();
 }
 
@@ -204,6 +198,8 @@ function enterPin(mode) {
       }
       const result = await request("/api/pin",{mode,pin:changing ? current : input,replacement:changing ? input : undefined});
       walletSession = result.session;
+      pinAcceptedAt=Date.now();
+      saveSession();
       haptic("success");
       armWalletLock();
       leave();
@@ -266,31 +262,55 @@ function emptyState(node,icon,title,detail){
   node.replaceChildren(glyph(icon),el("strong",title),el("small",detail));
 }
 
-const themeChoices=["dark","light","telegram"];
+const themeChoices=["dark","light","telegram","aurora","sunset"];
+const themeNames=[labelFor("Тёмная","Dark"),labelFor("Светлая","Light"),"Telegram",labelFor("Сияние","Aurora"),labelFor("Закат","Sunset")];
 const cardChoices=["Ocean","Graphite","Arctic","Emerald","Amethyst"];
 const lockChoices=[0,1,5,15];
 let themeMode=preference("theme","dark");
 let cardStyle=preference("cardStyle","Ocean");
 let lockMinutes=Number(preference("lockMinutes","5"));
 if(!lockChoices.includes(lockMinutes))lockMinutes=5;
-const themeText=()=>[labelFor("Тёмная","Dark"),labelFor("Светлая","Light"),"Telegram"][themeChoices.indexOf(themeMode)];
+const themeText=()=>themeNames[themeChoices.indexOf(themeMode)];
 const lockText=n=>n?n+labelFor(" мин"," min"):labelFor("Сразу","Immediately");
+
+function landscape(name){
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),use=document.createElementNS(ns,"use");
+  svg.setAttribute("class","landscape");
+  svg.setAttribute("viewBox","0 0 400 220");
+  svg.setAttribute("preserveAspectRatio","xMidYMid slice");
+  svg.setAttribute("aria-hidden","true");
+  use.setAttribute("href","#scene-"+name);
+  svg.append(use);
+  return svg;
+}
 
 function applyAppearance(){
   const light=themeMode==="light" || (themeMode==="telegram" && (telegram?.colorScheme||"dark")==="light");
   document.documentElement.classList.toggle("light",light);
   document.body.dataset.card=cardStyle;
+  document.documentElement.dataset.theme=themeMode;
+  for(const node of document.querySelectorAll(".balance-card,.wallet-face")){
+    node.querySelector(".landscape")?.remove();
+    if(themeMode==="aurora"||themeMode==="sunset")node.prepend(landscape(themeMode));
+  }
   $("#appearance-setting small").textContent=themeText();
-  $("meta[name=theme-color]").content=light?"#eff4fb":"#090d15";
+  $("meta[name=theme-color]").content=light?"#eff4fb":themeMode==="aurora"?"#06151e":themeMode==="sunset"?"#1d1118":"#090d15";
 }
 function appearanceSheet(){
-  const themes=adminTabs([labelFor("Тёмная","Dark"),labelFor("Светлая","Light"),"Telegram"],i=>{
+  const themes=adminTabs(themeNames,i=>{
     themeMode=themeChoices[i];
     remember("theme",themeMode);
     applyAppearance();
+    palette.hidden=sample.hidden=i>2;
     haptic("selection");
   },themeChoices.indexOf(themeMode));
   themes.className="theme-choices";
+  for(const i of [3,4]){
+    const button=themes.children[i];
+    button.classList.add("theme-scene");
+    button.prepend(landscape(themeChoices[i]));
+  }
   const palette=el("div",undefined,"palette");
   const sample=el("div",undefined,"card-sample");
   sample.append($(".brand svg").cloneNode(true),el("strong","RunoWallet"),el("span",cardStyle));
@@ -307,13 +327,79 @@ function appearanceSheet(){
     swatch.setAttribute("aria-pressed",String(name===cardStyle));
     palette.append(swatch);
   }
+  palette.hidden=sample.hidden=themeChoices.indexOf(themeMode)>2;
   showSheet(labelFor("Оформление","Appearance"),[themes,sample,palette]);
+}
+
+// Only a server-issued session may resume. PIN digits never leave the verification flow.
+let pinAcceptedAt=0, resumeTimer;
+const sessionOwner=String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || "");
+const resumeKey="runo_session_"+sessionOwner;
+function secureSession(method,value){
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>resolve(null),1300);
+    const done=(error,result)=>{clearTimeout(timer);resolve(error?null:result);};
+    try {
+      const vault=telegram?.SecureStorage;
+      if(!vault || !telegram.isVersionAtLeast?.("9.0"))return done(true);
+      if(method==="setItem")vault.setItem(resumeKey,value,done);
+      else vault[method](resumeKey,done);
+    }catch{done(true);}
+  });
+}
+function forgetSession(){
+  clearTimeout(resumeTimer);
+  if(!sessionOwner)return;
+  try {sessionStorage.removeItem(resumeKey);} catch {}
+  try {localStorage.removeItem(resumeKey);} catch {}
+  void secureSession("removeItem");
+}
+function saveSession(){
+  if(!sessionOwner || !walletSession)return;
+  clearTimeout(resumeTimer);
+  const remaining=pinAcceptedAt+lockMinutes*60000-Date.now();
+  if(!lockMinutes || remaining<=0)return forgetSession();
+  if(!window.crypto?.randomUUID)return forgetSession();
+  const marker=crypto.randomUUID();
+  const payload=JSON.stringify({owner:sessionOwner,marker,issued:pinAcceptedAt,minutes:lockMinutes,token:walletSession});
+  // A non-secret marker invalidates older records even if native deletion is interrupted.
+  try {localStorage.setItem(resumeKey,marker);} catch {return;}
+  try {sessionStorage.setItem(resumeKey,payload);} catch {}
+  void secureSession("setItem",payload).then(saved=>{
+    if(saved && localStorage.getItem(resumeKey)===marker)sessionStorage.removeItem(resumeKey);
+  }).catch(()=>{});
+  expireResume(marker,remaining);
+}
+function expireResume(marker,remaining){
+  clearTimeout(resumeTimer);
+  resumeTimer=setTimeout(()=>{
+    try {if(localStorage.getItem(resumeKey)===marker)forgetSession();} catch {}
+  },remaining);
+}
+async function resumeSession(){
+  if(!sessionOwner || !lockMinutes)return;
+  try{
+    const marker=localStorage.getItem(resumeKey);
+    if(!marker)return;
+    const raw=await secureSession("getItem");
+    if(localStorage.getItem(resumeKey)!==marker || walletSession)return;
+    const cached=JSON.parse(raw || sessionStorage.getItem(resumeKey) || "null");
+    if(!cached || cached.marker!==marker || cached.owner!==sessionOwner ||
+       !Number.isSafeInteger(cached.issued) || cached.minutes!==lockMinutes ||
+       typeof cached.token!=="string" || !cached.token)return;
+    const elapsed=Date.now()-cached.issued;
+    if(elapsed<0 || elapsed>=lockMinutes*60000)return forgetSession();
+    walletSession=cached.token;
+    pinAcceptedAt=cached.issued;
+    expireResume(marker,lockMinutes*60000-elapsed);
+  }catch{ /* Missing or inaccessible storage requires the normal PIN flow. */ }
 }
 
 let lockTimer,lockDeadline=0;
 function lockNow(){
   if(!walletSession)return;
   walletSession="";
+  forgetSession();
   document.documentElement.classList.add("relocking");
   location.reload();
 }
@@ -331,6 +417,7 @@ function lockSheet(){
     const button=action(lockText(n),()=>{
       lockMinutes=n;
       remember("lockMinutes",String(n));
+      saveSession();
       $("#lock-setting small").textContent=lockText(n);
       armWalletLock();
       sheet.close();
@@ -340,8 +427,8 @@ function lockSheet(){
     options.append(button);
   }
   showSheet(labelFor("Автоблокировка","Auto-lock"),[options,el("p",labelFor(
-    "При бездействии кошелёк снова запросит PIN. «Сразу» — при сворачивании или через минуту бездействия. Черновики не сохраняются.",
-    "Idle wallets require your PIN again. Immediately locks on minimize or after one minute idle. Drafts are discarded."),"muted small")]);
+    "После ввода PIN кошелёк можно открыть повторно в течение выбранного времени. При бездействии он блокируется через тот же интервал. «Сразу» — при сворачивании или через минуту бездействия.",
+    "Reopen within the selected time after entering your PIN. The same interval applies to inactivity. Immediately locks on minimize or after one minute idle."),"muted small")]);
 }
 
 function setupExperience(){
