@@ -45,7 +45,7 @@ def build_service(env):
     owner = int(admin or (0 if production else "861993183"))
     if not 0 < owner < 2**52:
         raise ValueError("Invalid ADMIN_TG_ID")
-    domain = (env.get("DOMAIN") or "bot-1798636335-5992-acyper.bothost.tech").strip()
+    domain = (env.get("DOMAIN") or "localhost").strip()
     if production and not env.get("DOMAIN", "").strip():
         raise ValueError("Set DOMAIN for this bot")
     url = "https://" + domain.removeprefix("https://").rstrip("/") + "/"

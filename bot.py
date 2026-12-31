@@ -114,24 +114,18 @@ class Telegram:
 SUPPORT_USERNAME = "RunoSup"
 
 
-def launch_button(app):
-    open_button = {"text": "Открыть RunoWallet"}
-    if app == APP_LINK:
-        open_button["url"] = APP_LINK
-    elif app and valid_app(app):
-        open_button["web_app"] = {"url": app}
-    else:
-        open_button["callback_data"] = "app_pending"
-    return open_button
-
-
 def launch_url(cfg):
-    return cfg.get("mini_app_url") or (APP_LINK if cfg.get("main_app") else "")
+    # Only Telegram links belong in public keyboards, never the hosting origin.
+    if cfg.get("main_app") and cfg.get("bot_username") == "runoappbot":
+        return "https://t.me/RunoAppBot?startapp"
+    return APP_LINK if cfg.get("main_app") or cfg.get("mini_app_url") else ""
 
 
 def keyboard(cfg):
     support = cfg.get("support_username") or SUPPORT_USERNAME
-    open_button = launch_button(launch_url(cfg))
+    url = launch_url(cfg)
+    open_button = {"text": "Открыть RunoWallet"}
+    open_button.update({"url": url} if url else {"callback_data": "app_pending"})
     support_button = {"text": "Поддержка"}
     support_button["url"] = f"https://t.me/{support}"
     return {"inline_keyboard": [[open_button], [support_button]]}
@@ -224,7 +218,7 @@ def sync_menu(api, cfg):
         desired = {"type": "web_app", "text": "Открыть", "web_app": {"url": url}}
         if current != desired:
             api.call("setChatMenuButton", {"menu_button": desired})
-    elif current["type"] == "commands":
+    elif current.get("type") in ("commands", "web_app"):
         api.call("setChatMenuButton", {"menu_button": {"type": "default"}})
     if api.call("getMyCommands"):
         api.call("deleteMyCommands")
@@ -238,6 +232,7 @@ def run(cfg):
     webhook = api.call("getWebhookInfo")
     if webhook.get("url"):
         raise ValueError("У бота уже настроен webhook. Не удаляем его автоматически; сообщи разработчику.")
+    cfg["bot_username"] = me["username"].lower()
     cfg["main_app"] = bool(me.get("has_main_web_app"))
     try:
         sync_menu(api, cfg)

@@ -56,10 +56,10 @@ class BotTests(unittest.TestCase):
         cfg = {"mini_app_url": "https://example.com/app", "support_username": "RunoSup"}
         rows = keyboard(cfg)["inline_keyboard"]
         self.assertEqual(rows[0][0]["text"], "Открыть RunoWallet")
-        self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
+        self.assertEqual(rows[0][0]["url"], bot.APP_LINK)
         rows = keyboard(dict(cfg, main_app=True))["inline_keyboard"]
-        self.assertEqual(rows[0][0]["web_app"]["url"], cfg["mini_app_url"])
-        self.assertNotIn("url", rows[0][0])
+        self.assertEqual(rows[0][0]["url"], bot.APP_LINK)
+        self.assertNotIn("web_app", rows[0][0])
         rows = keyboard({"main_app": True})["inline_keyboard"]
         self.assertEqual(rows[0][0]["url"], "https://t.me/RunoApp?startapp")
         self.assertEqual(rows[1][0]["url"], "https://t.me/RunoSup")
@@ -94,7 +94,7 @@ class BotTests(unittest.TestCase):
         api.call.side_effect = [{"type": "commands"}, True, [{"command": "start"}], True]
         sync_menu(api, {"mini_app_url": "https://example.com/app"})
         api.call.assert_any_call("setChatMenuButton", {"menu_button": {
-            "type": "web_app", "text": "Открыть", "web_app": {"url": "https://example.com/app"}
+            "type": "web_app", "text": "Открыть", "web_app": {"url": bot.APP_LINK}
         }})
         api.call.assert_called_with("deleteMyCommands")
 
@@ -105,12 +105,17 @@ class BotTests(unittest.TestCase):
         api.call.assert_any_call("setChatMenuButton", {"menu_button": {"type": "default"}})
         api.call.assert_called_with("deleteMyCommands")
 
-    def test_preserves_existing_miniapp_menu_without_local_url(self):
+    def test_removes_stale_host_menu(self):
         api = Mock()
-        api.call.side_effect = [{"type": "web_app", "web_app": {"url": "https://example.com/app"}}, []]
+        api.call.side_effect = [{"type": "web_app", "web_app": {"url": "https://example.com/app"}}, True, []]
         sync_menu(api, {})
-        self.assertEqual([call.args[0] for call in api.call.call_args_list],
-                         ["getChatMenuButton", "getMyCommands"])
+        api.call.assert_any_call("setChatMenuButton", {"menu_button": {"type": "default"}})
+
+    def test_secondary_main_app(self):
+        cfg = {"main_app": True, "bot_username": "runoappbot", "mini_app_url": "https://example.com/app"}
+        rows = keyboard(cfg)["inline_keyboard"]
+        self.assertEqual(rows[0][0]["url"], "https://t.me/RunoAppBot?startapp")
+        self.assertNotIn("example.com", json.dumps(rows))
 
     def test_start_accepts_runo_username(self):
         for username in ("RunoApp", "runoapp", "RunoAppBot"):
@@ -130,7 +135,7 @@ class BotTests(unittest.TestCase):
         self.assertNotIn("caption", payload)
         self.assertEqual(len(payload["reply_markup"]["inline_keyboard"]), 2)
         btn = payload["reply_markup"]["inline_keyboard"][0][0]
-        self.assertEqual(btn["web_app"]["url"], cfg["mini_app_url"])
+        self.assertEqual(btn["url"], bot.APP_LINK)
 
     def test_start_from_polling_without_main_app(self):
         api = Mock()
@@ -141,9 +146,9 @@ class BotTests(unittest.TestCase):
             bot.run(cfg)
         sent = {c.args[0]: c.args[1] for c in api.call.call_args_list if len(c.args) > 1}
         button = sent["sendAnimation"]["reply_markup"]["inline_keyboard"][0][0]
-        self.assertEqual(button["web_app"], {"url": cfg["mini_app_url"]})
-        self.assertEqual(sent["setChatMenuButton"]["menu_button"]["web_app"], button["web_app"])
-        self.assertNotIn("url", button)
+        self.assertEqual(button["url"], bot.APP_LINK)
+        self.assertEqual(sent["setChatMenuButton"]["menu_button"]["web_app"]["url"], button["url"])
+        self.assertNotIn("example.com", str(sent))
 
     def test_poll_after_menu_failure(self):
         api = Mock()
