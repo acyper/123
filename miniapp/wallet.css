@@ -755,3 +755,35 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   100% {opacity:0;transform:scale(1.05)}
 }
 @media (prefers-reduced-motion:reduce) {.unlock-intro {display:none}}
+
+/* Send: keep the draft in place under the currency chooser. */
+.transfer-currency,.currency-option {
+  display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;
+  color:#f1f6ff;text-align:left;border-radius:14px;font-size:15px
+}
+.transfer-currency {margin-top:6px;min-height:48px;border:1px solid #304055;background:#0a111c}
+.transfer-currency strong,.currency-option strong {font-weight:650;letter-spacing:-.02em}
+.transfer-currency span:not(.fiat-uah),.currency-option span:not(.fiat-uah) {color:#a7bad1;font-size:13px;font-weight:450}
+.transfer-currency :is(.token-logo,.fiat-uah) {width:27px;height:27px;font-size:17px}
+.transfer-currency .icon {margin-left:auto;color:var(--blue);--icon-size:16px}
+.currency-panel {height:min(75dvh,590px)}
+.currency-search {position:relative;margin-bottom:12px}
+.currency-search svg {position:absolute;left:14px;top:13px;width:18px;height:18px;pointer-events:none;color:#91aac6}
+.sheet .currency-search input {margin:0;padding-left:42px}
+.currency-options {
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#395273 transparent;display:grid;grid-template-columns:minmax(0,1fr);gap:4px
+}
+.currency-option {min-height:56px;background:none;border:1px solid transparent}
+.currency-option[aria-current] {background:#193651;border-color:#42729c}
+.currency-option[aria-current]::after {
+  content:"";width:12px;height:6px;border:solid #8fdaff;border-width:0 0 2px 2px;
+  transform:rotate(-45deg);margin-left:auto;margin-bottom:4px
+}
+.currency-option:focus-visible {outline-offset:-3px}
+.currency-panel .muted {text-align:center;padding:24px 0;font-size:14px}
+@media (hover:hover) and (pointer:fine) {
+  .currency-option:not([aria-current]):hover {background:#1b2e46}
+  .transfer-currency:hover {border-color:#507497}
+}
+.sheet .currency-option:active,.sheet .transfer-currency:active {background:#23435f;transform:none}

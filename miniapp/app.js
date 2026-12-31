@@ -1,4 +1,4 @@
-const UI_VERSION = "15";
+const UI_VERSION = "16";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -744,25 +744,92 @@ function externalRequest(fields){
   ]);
 }
 
+function openTransferCurrencies(selected, choose) {
+  const panel = el("dialog",undefined,"sheet currency-panel");
+  const heading = el("div",undefined,"sheet-head");
+  const title = labelFor("Выберите валюту","Choose currency");
+  panel.setAttribute("aria-label",title);
+  const close = action("",()=>panel.close(),"icon-button");
+  close.setAttribute("aria-label",tr("Закрыть"));
+  close.append(el("span",undefined,"icon i-x"));
+  heading.append(el("h2",title),close);
+  const searchBox = el("div",undefined,"currency-search");
+  const filter = Object.assign(el("input"),{
+    type:"search", autocomplete:"off", spellcheck:false,
+    placeholder:labelFor("Название или тикер","Name or ticker")
+  });
+  filter.setAttribute("aria-label",filter.placeholder);
+  searchBox.append(glyph("search"),filter);
+  const list = el("div",undefined,"currency-options");
+  const empty = el("p",labelFor("Валюта не найдена","No currency found"),"muted");
+  empty.setAttribute("role","status");
+  empty.hidden = true;
+  const rows = Object.entries(tokens).map(([code,name])=>{
+    const row = action("",()=>{
+      choose(code);
+      panel.close();
+    },"currency-option");
+    row.dataset.code = code;
+    row.append(assetLogo(code),el("strong",code),el("span",name));
+    if (code===selected) row.setAttribute("aria-current","true");
+    list.append(row);
+    return row;
+  });
+  filter.oninput = ()=>{
+    const query = filter.value.trim().toLowerCase();
+    const exact = Object.hasOwn(tokens,query.toUpperCase());
+    for (const row of rows) {
+      const code = row.dataset.code;
+      row.hidden = exact ? code !== query.toUpperCase() :
+        !code.toLowerCase().includes(query) && !tokens[code].toLowerCase().includes(query);
+    }
+    empty.hidden = rows.some(row=>!row.hidden);
+    list.scrollTop = 0;
+  };
+  panel.onkeydown = event=>{
+    const visible = rows.filter(row=>!row.hidden);
+    const index = visible.indexOf(event.target);
+    if (event.key==="Enter" && event.target===filter) {
+      event.preventDefault();
+      if (visible.length===1) visible[0].click();
+    }
+    if (!["ArrowDown","ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key==="ArrowUp" && index===0) filter.focus();
+    else if (index<0 && event.key==="ArrowUp") visible.at(-1)?.focus();
+    else visible[index+(event.key==="ArrowDown"?1:-1)]?.focus();
+  };
+  panel.append(heading,searchBox,list,empty);
+  closeOnBackdrop(panel,()=>panel.close());
+  panel.onclose = ()=>panel.remove();
+  document.body.append(panel);
+  panel.showModal();
+  list.querySelector('[aria-current]')?.scrollIntoView({block:"nearest"});
+}
+
 function transferForm(recipient = "", draft) {
   const form = $("#transfer-template").content.firstElementChild.cloneNode(true);
   form.querySelector(".recipient-label").textContent = labelFor("Имя в RunoWallet или адрес","RunoWallet name or address");
   form.elements.recipient.maxLength=128;
-  form.querySelector("button").before(el("small",labelFor(
+  const button = form.querySelector('[type="submit"]');
+  button.before(el("small",labelFor(
     "По имени или внутреннему адресу — перевод между кошельками. Для внешнего адреса можно создать заявку оператору.",
     "Use a wallet name or internal address to transfer. External addresses require operator review."),"muted"));
   form.elements.recipient.value = recipient;
   form.elements.amount.pattern="[0-9]+([.,][0-9]{1,2})?";
-  form.elements.currency.replaceChildren(...Object.keys(tokens).map((currency) => new Option(currency, currency)));
-  if (draft) {
-    form.elements.currency.value = draft.currency;
-    form.elements.amount.value = draft.amount;
+  const picker = form.querySelector(".transfer-currency");
+  function choose(code) {
+    form.elements.currency.value = code;
+    picker.replaceChildren(assetLogo(code),el("strong",code),el("span",tokens[code]),el("i",undefined,"icon i-chevron-down"));
+    picker.setAttribute("aria-label",tr("Валюта")+", "+code+", "+tokens[code]);
   }
+  choose(draft?.currency || Object.keys(tokens)[0]);
+  picker.onclick = () => openTransferCurrencies(form.elements.currency.value,choose);
+  if (draft) form.elements.amount.value = draft.amount;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if(productionUI)return;
     const status = form.querySelector(".notice");
-    const button = form.querySelector("button");
     if (button.disabled) return;
     button.disabled = true;
     announce(status, "");
@@ -805,7 +872,7 @@ function transferForm(recipient = "", draft) {
     }
   });
   if(productionUI){
-    form.querySelector("button").disabled=true;
+    button.disabled=true;
     form.append(el("small",labelFor("Переводы недоступны.","Transfers unavailable.")));
   }
   showSheet(tr("Отправить"), [form]);
