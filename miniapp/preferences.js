@@ -101,23 +101,26 @@ function enterPin(mode) {
   const initial = changing ? "current" : mode === "setup" ? "new" : "unlock";
   let step = initial, digits = "", current = "", first = "", busy = false;
   const titles = {
-    unlock:labelFor("Введи PIN-код","Enter PIN"),current:labelFor("Текущий PIN-код","Current PIN"),
-    new:labelFor("Создай PIN-код","Create a PIN"),repeat:labelFor("Повтори PIN-код","Confirm PIN")
+    unlock:labelFor("Введите PIN-код","Enter PIN"),current:labelFor("Текущий PIN-код","Current PIN"),
+    new:labelFor("Создайте PIN-код","Create a PIN"),repeat:labelFor("Повторите PIN-код","Confirm PIN")
   };
   const title = el("h2",titles[step]);
+  title.id="pin-title";
+  panel.setAttribute("aria-labelledby",title.id);
   const status = el("p","","pin-status");
   status.setAttribute("role","status");
   const dots = el("div",undefined,"pin-dots");
   const keys = el("div",undefined,"pin-keys");
-  const logo = el("div",undefined,"pin-gem");
-  logo.append($(".brand svg").cloneNode(true));
+  const logo = el("div",undefined,"pin-lock");
+  logo.append(glyph("lock"));
   const sequence=changing ? ["current","new","repeat"] : ["new","repeat"];
   const progress=el("div",undefined,"pin-steps");
+  progress.setAttribute("aria-hidden","true");
   if(mode!=="unlock")for (const stage of sequence)progress.append(el("i"));
   const heading=el("div",undefined,"pin-heading");
   heading.append(title,status);
   for (let i=0;i<4;i++) dots.append(el("i"));
-  panel.replaceChildren(logo,progress,heading,dots,keys,el("p",labelFor("Не сообщай PIN даже поддержке","Never share your PIN, even with support"),"muted small"));
+  panel.replaceChildren(logo,progress,heading,dots,keys,el("p",labelFor("Не сообщайте PIN-код другим лицам","Never share your PIN, even with support"),"muted small"));
   $("#dashboard").hidden = $("#navigation").hidden = $("#settings").hidden = true;
   panel.hidden = false;
   window.scrollTo(0,0);
@@ -125,15 +128,17 @@ function enterPin(mode) {
     const changed=title.textContent!==titles[step];
     title.textContent = titles[step];
     status.textContent = error || ({
-      unlock:"",
-      current:labelFor("Подтверди смену кода","Confirm your current PIN"),
-      new:labelFor("4 цифры для всех твоих кошельков","4 digits for all your wallets"),
-      repeat:labelFor("Введи те же 4 цифры ещё раз","Enter the same 4 digits again")
+      unlock:labelFor("Для входа в кошелёк","To access your wallet"),
+      current:labelFor("Введите действующий код","Confirm your current PIN"),
+      new:labelFor("Один код из 4 цифр для всех кошельков","4 digits for all your wallets"),
+      repeat:labelFor("Введите код ещё раз для подтверждения","Enter the same 4 digits again")
     })[step];
     [...progress.children].forEach((bar,i)=>bar.classList.toggle("done",i<=sequence.indexOf(step)));
     if(changed && !reducedMotion.matches)heading.animate([{opacity:0,transform:"translateY(6px)"},{opacity:1,transform:"none"}],{duration:225});
     status.hidden = !status.textContent;
     status.classList.toggle("invalid",!!error);
+    dots.setAttribute("role","img");
+    dots.setAttribute("aria-label",labelFor("Введено цифр: ","Digits entered: ")+digits.length+"/4");
     [...dots.children].forEach((dot,i)=>dot.classList.toggle("filled",i<digits.length));
     if (error && !reducedMotion.matches) dots.animate([0,-7,7,-4,4,0].map(x=>({transform:"translateX("+x+"px)"})),{duration:270});
   }
@@ -166,7 +171,7 @@ function enterPin(mode) {
       if (step === "repeat" && first !== input) {
         first="";
         step="new";
-        return render(labelFor("Коды не совпали. Введи заново.","PINs differ. Try again."));
+        return render(labelFor("Коды не совпали. Попробуйте ещё раз.","PINs differ. Try again."));
       }
       const result = await request("/api/pin",{mode,pin:changing ? current : input,replacement:changing ? input : undefined});
       walletSession = result.session;

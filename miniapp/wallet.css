@@ -372,36 +372,42 @@ button {letter-spacing:inherit}
 #new-wallet .emoji-option {border-radius:12px;max-height:46px;background:#1a2636}
 #new-wallet .emoji-option[aria-pressed=true] {border-color:#76c1ff;background:#183c5e;box-shadow:none}
 #new-wallet #create .primary {margin-top:9px}
-#pin-panel {background:radial-gradient(ellipse 52% 28% at 50% 23%,#11366852,transparent)}
-#pin-panel .pin-gem {
-  width:78px;height:78px;display:grid;place-items:center;margin-bottom:26px;
-  background:linear-gradient(140deg,#213e66,#0f1f34);border-radius:26px;
-  box-shadow:inset 0 0 0 1px #aad9ff2e,0 10px 24px #0209135c
-}
-#pin-panel .pin-gem svg {display:block;margin:4px 0 0;width:45px;height:45px}
-.pin-steps:not(:empty) {display:flex;gap:5px;margin:0 0 15px}
-.pin-steps i {width:30px;height:3px;border-radius:5px;background:#253349}
+/* PIN entry */
+.shell:has(#pin-panel:not([hidden])) .masthead {border-bottom:1px solid #b1ceff10}
+#pin-panel {min-height:calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:12px 0}
+#pin-panel .pin-lock {display:grid;place-items:center;width:54px;height:54px;border-radius:17px;
+  background:linear-gradient(145deg,#203b5a,#122239);border:1px solid #8cc4ff33;
+  box-shadow:inset 0 1px #ffffff0d,0 8px 24px #02071144;margin-bottom:20px}
+#pin-panel .pin-lock svg {display:block;width:26px;height:26px;margin:0;color:#9ad5ff;filter:none;stroke-width:1.7}
+.pin-steps:not(:empty) {display:flex;gap:5px;margin:0 0 14px}
+.pin-steps i {width:27px;height:2px;border-radius:4px;background:#27384f}
 .pin-steps .done {background:#74c6ff}
-#pin-panel h2 {font-weight:655;font-size:clamp(23px,6.6vw,28px)}
-.pin-dots {gap:18px;margin:clamp(20px,4.7dvh,38px) 0}
-.pin-dots i {background:#202d41;width:13px;height:13px;border:1px solid #43556e}
-.pin-keys {width:min(100%,316px);gap:10px 12px}
-.pin-keys button.digit {border-radius:19px;background:linear-gradient(155deg,#1d2c40,#141f2e);font-weight:480;font-size:25px}
-#pin-panel .erase svg {display:block;margin:auto;width:25px;height:25px;filter:none;color:#b1c6df}
-#pin-panel .muted {font-size:12px}
+#pin-panel h2 {font-size:clamp(22px,6.6vw,27px);line-height:1.25}
+.pin-status {margin-top:7px;line-height:1.4;font-size:13px;font-weight:450}
+.pin-status.invalid {color:var(--danger)}
+.pin-dots {gap:19px;margin:clamp(24px,4.6dvh,42px) 0}
+.pin-dots i {background:#1c293c;border:1px solid #51637c;width:12px;height:12px}
+.pin-dots i.filled {background:#8ad0ff;border-color:#8ad0ff;animation:none;box-shadow:none}
+.pin-keys {width:min(100%,324px);gap:8px;margin-bottom:clamp(18px,4dvh,36px)}
+.pin-keys button.digit {border-radius:14px;min-height:clamp(46px,8.2dvh,66px);font-size:24px;
+  font-weight:550;letter-spacing:-.025em;font-variant-numeric:tabular-nums;
+  background:#151f2e;border:1px solid #a7c7f214;box-shadow:inset 0 1px #ffffff05}
+@media(hover:hover){.pin-keys button.digit:hover {background:#1e3046}}
+#pin-panel .pin-keys button:active {background:#25486a;transform:none}
+#pin-panel .erase svg {display:block;margin:auto;width:24px;height:24px;filter:none;color:#b1c6df}
+#pin-panel .muted {font-size:12px;color:#90a2ba}
+@media(max-height:600px){
+  #pin-panel .pin-lock {display:none}
+  .pin-keys {gap:6px;margin-bottom:14px}
+  .pin-dots {margin:18px 0}
+}
 @media(max-height:650px){
-  #pin-panel .pin-gem {width:54px;height:54px;border-radius:18px;margin-bottom:14px}
-  #pin-panel .pin-gem svg {width:32px;height:32px}
-  .pin-keys {gap:7px;margin-bottom:16px}
-  .pin-dots {margin:16px 0}
-  .pin-steps:not(:empty){margin-bottom:10px}
   #new-wallet .emoji-option {max-height:34px}
   #new-wallet #hint {font-size:11px}
   #create #hint {margin:6px 0 9px}
   #new-wallet .private-title {padding:6px 9px}
   #new-wallet #create .primary {margin-top:4px;min-height:44px}
 }
-@media(max-height:510px){#pin-panel .pin-gem {display:none}}
 
 .transfer-orbit {position:relative;width:72px;height:72px;display:grid;place-items:center}
 .transfer-orbit svg {width:33px;height:33px;margin-top:3px}
@@ -429,7 +435,6 @@ button {letter-spacing:inherit}
   .transfer-loading {animation:rise .22s ease-out both}
   .transfer-orbit:before {animation:transfer-spin 1.15s linear infinite;box-shadow:0 0 24px #2787ff20}
   .transfer-recap .token-logo,.transfer-recap .fiat-uah {animation:pass-in .32s ease-out}
-  #pin-panel .pin-gem {animation:pass-in .44s ease-out both}
   .pin-keys {animation:rise .32s ease-out both}
 }
 @keyframes pass-in {from{opacity:0;transform:translateY(16px) scale(.92) rotate(-4deg)}}
@@ -499,7 +504,6 @@ button {letter-spacing:inherit}
 }
 
 
-.shell:has(#pin-panel:not([hidden])) .masthead .brand {visibility:hidden}
 
 .brand-mark {display:grid;place-items:center;flex:none}
 .brand h1,.welcome-brand h1 {font-weight:820;letter-spacing:-.05em}
