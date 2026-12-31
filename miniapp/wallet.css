@@ -101,7 +101,7 @@ button {letter-spacing:inherit}
 .winter .masthead {position:relative;isolation:isolate}
 .winter .masthead::before {position:absolute;z-index:-1;opacity:.26;background-size:89px 43px,139px 61px}
 .winter .balance-card {background-image:linear-gradient(115deg,#07504b80,#05195130 64%),url('/ribbon.svg');background-size:cover,100% 100%}
-.quick-actions {gap:0;margin:20px -7px 23px}
+.quick-actions {gap:0;margin:20px 0 23px}
 .quick-actions button {
   min-height:0;font-size:clamp(11px,3.1vw,13px);line-height:1.4;font-weight:540;
   color:#e7edf8;letter-spacing:-.018em;
@@ -117,7 +117,6 @@ button {letter-spacing:inherit}
   box-shadow:inset 0 1px #ffffff3b,0 4px 18px #149fff1f
 }
 .quick-actions .action-icon .icon {--icon-size:25px}
-.quick-actions button:active .action-icon {transform:scale(.94)}
 .quick-actions button:focus-visible {border-radius:16px}
 
 /* Asset list. Keep the two units of each balance together. */
@@ -129,46 +128,36 @@ button {letter-spacing:inherit}
 .asset-head {display:flex;position:relative;justify-content:space-between;padding:0 0 6px;letter-spacing:.002em;font-size:11.5px;color:#8da0ba}
 .chart-period {display:none;position:absolute;left:51.5%;transform:translateX(-50%)}
 .assets:has(svg[data-direction]) .chart-period {display:inline}
-.token-list {border:0}
 .token-row {
   --middle:clamp(48px,18vw,82px);
   grid-template-columns:minmax(0,1.08fr) var(--middle) minmax(0,1fr);
-  min-height:68px;gap:8px;position:relative;padding:11px 0;
+  min-height:68px;gap:8px;position:relative;padding:11px var(--asset-inset);
   font-variant-numeric:tabular-nums;
 }
+.assets {--asset-inset:12px;--identity-width:51px}
 .token-row + .token-row {border:none}
-.token-row + .token-row:before {
-  content:"";height:1px;background:#a5c4ff15;position:absolute;inset:0 0 auto 51px;
+.token-row + .token-row::before,.setting + .setting::before {
+  content:"";height:1px;background:#abcfff15;position:absolute;pointer-events:none;
+  inset:0 var(--asset-inset) auto calc(var(--asset-inset) + var(--identity-width))
 }
-.token-list .token-row[role=button] {
-  margin-inline:-9px;padding-inline:9px;border-radius:15px;
-  -webkit-tap-highlight-color:transparent;outline-offset:-1px;
-  background:transparent;user-select:none;-webkit-user-select:none;
+.token-row[role=button] {
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none
 }
-.token-list .token-row + .token-row:before {right:9px;left:60px}
-@media (hover:hover) {
-  .token-list .token-row[role=button]:hover {background:#152132}
-  .token-list .token-row[role=button]:hover:before,.token-list .token-row[role=button]:hover + .token-row:before {opacity:0}
-}
-.token-list .token-row[role=button]:is(:focus-visible,:active) {background:#192c42}
-.token-list .token-row[role=button]:is(:focus-visible,:active):before,
-.token-list .token-row:is(:focus-visible,:active)+.token-row:before {opacity:0}
 .token-list .token-row:has(svg[data-asset]) {
   grid-template-columns:minmax(0,1.14fr) var(--middle) minmax(0,1fr);
 }
 .token-list .token-row.long-price:has(svg[data-asset]) {
-  grid-template-columns:minmax(0,1.4fr) minmax(34px,13%) minmax(0,1fr);
+  --middle:clamp(34px,13%,70px);
 }
-.token-list .token-row:has(.asset-amount.long) {
+.token-list .token-row:has(.asset-amount.stacked) {
   grid-template-columns:minmax(0,1fr) minmax(0,.66fr);
   row-gap:6px;
 }
-.token-list .token-row:has(.asset-amount.long) .asset-amount {
+.token-list .token-row:has(.asset-amount.stacked) .asset-amount {
   grid-area:2/1/3/3;grid-template-columns:1fr 1fr;text-align:start
 }
 .token-list .asset-amount.long .market-trend {text-align:end}
-.token-list .token-row:has(.asset-amount.long) svg {justify-self:end;max-width:84px}
-@media(max-width:375px){.token-list .token-row + .token-row:before {left:51px}}
+.token-list .token-row:has(.asset-amount.stacked) svg {justify-self:end;max-width:84px}
 .asset-id {gap:11px}
 .token-row .token-logo,.token-row .fiat-uah {width:40px;height:40px}
 .asset-text,.asset-amount {gap:4px;line-height:1.25}
@@ -218,7 +207,8 @@ button {letter-spacing:inherit}
 .page-section>h2 {font-size:25px;margin:12px 0 18px}
 .review-context,.empty {font-size:13px;line-height:1.5;color:var(--muted)}
 .review-context {margin:-5px 0 18px}
-.setting-group {background:var(--surface);border:1px solid var(--line);border-radius:20px;padding-inline:16px}
+.setting-group {padding:0;--asset-inset:16px;--identity-width:43px}
+.setting {position:relative;padding-inline:var(--asset-inset)}
 .setting {font-weight:520;min-height:57px}
 .setting .icon {color:var(--blue)}
 .setting small {font-size:12px}
@@ -237,16 +227,16 @@ button {letter-spacing:inherit}
 .sheet .primary,.sheet .secondary,.primary,.secondary {border-radius:14px;min-height:47px;font-weight:595;font-size:14px}
 .sheet .primary,.primary {background:linear-gradient(120deg,#99ddff,#70bdff);color:#041831}
 .sheet label {letter-spacing:-.01em;line-height:1.4}
-.sheet input:not([type=radio]),.sheet select:not(.asset-chip select) {
+.sheet input:not([type=radio]):where(:not(.fee-calculator input)),.sheet select:not(.asset-chip select) {
   border-radius:13px;background:#0a111c;border-color:#304055
 }
-.sheet input:not([type=radio]) {font-size:16px}
+.sheet input:not([type=radio]):where(:not(.fee-calculator input)) {font-size:16px}
 .sheet .asset-choice {gap:9px}
 .sheet .asset-chip {border-color:#344d69;background:#182c45}
 .sheet .asset-chip select {font-size:14px}
 .sheet .estimate {border-radius:15px}
 .sheet .sheet-list {gap:12px}
-#splash {z-index:8;background:radial-gradient(ellipse at 50% 48%,#13335b,transparent 58%),var(--ink)}
+
 .welcome-brand {gap:20px}
 .welcome-brand h1 {font-weight:690}
 .welcome-brand p {max-width:28ch;color:#b1c6df;line-height:1.5;font-size:14px}
@@ -297,10 +287,10 @@ button {letter-spacing:inherit}
   .assets .asset-label {font-size:11px}
   .token-row .token-logo,.token-row .fiat-uah {width:34px;height:34px}
   .token-row {gap:5px;--middle:45px}
-  .token-row+.token-row:before {left:42px}
+  .assets {--asset-inset:8px;--identity-width:42px}
   .asset-title,.asset-amount strong {font-size:14px}
   .market-trend,.asset-label {font-size:11.5px}
-  .quick-actions {margin:16px -6px 19px}
+  .quick-actions {margin:16px 0 19px}
   .balance-card {padding-block:11px 15px}
   .wallet-picker {margin-top:15px}
   .sheet {padding:15px}
@@ -570,7 +560,7 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
 .quick-actions .wallet-glyph {width:25px;height:25px;stroke-width:2}
 .token-logo,.fiat-uah {box-shadow:0 3px 9px #0004,0 0 0 1px #d0e7ff15}
 .crypto-title::after {content:"💎";font-size:10px;margin-left:5px;vertical-align:2px;letter-spacing:0}
-.token-list .fiat-row:not(:has(.asset-amount.long)) {grid-template-columns:minmax(0,1.58fr) 0 minmax(0,1fr)}
+.token-list .fiat-row:not(:has(.asset-amount.stacked)) {grid-template-columns:minmax(0,1.58fr) 0 minmax(0,1fr)}
 .fiat-row .asset-label {font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:#adc1db}
 .fx-panel {display:grid;gap:12px;padding:2px 0 10px}
 .fx-heading {display:flex;align-items:center;gap:12px;font-size:21px;font-variant-numeric:tabular-nums}
@@ -598,8 +588,23 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
 .activity+.activity {position:relative}
 .activity+.activity::before {position:absolute;content:"";height:1px;inset:0 14px auto 62px;background:#a5c5ec17}
 .activity-open {display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,42%);align-items:center;text-align:left;gap:10px;min-height:76px;width:100%;padding:13px 14px;background:none;border:0;border-radius:0;color:inherit}
-.activity-open:is(:active,:focus-visible) {background:#20324b;outline-offset:-3px}
-@media (hover:hover){.activity-open:hover {background:#1b2c44}}
+/* Let the group clip its outer corners. Keep row geometry identical in every state. */
+.token-list,.setting-group {overflow:hidden}
+:is(.token-row[role=button],.activity-open,.setting) {
+  scroll-margin-block:12px calc(88px + env(safe-area-inset-bottom));
+}
+:is(.token-row[role=button],.activity-open,.setting):is(:active,:focus-visible) {
+  background:#243c57;outline-offset:-3px;transform:none
+}
+:is(.token-row,.setting,.activity):first-child {border-top-left-radius:19px;border-top-right-radius:19px}
+:is(.token-row,.setting,.activity):last-child {border-bottom-left-radius:19px;border-bottom-right-radius:19px}
+.activity .activity-open {border-radius:inherit}
+@media (hover:hover) and (pointer:fine) {
+  :is(.token-row[role=button],.activity-open,.setting):hover:not(:active,:focus-visible) {background:#203550}
+  #payouts .payout:hover,.sheet .rate-row:hover,.sheet .secondary:hover:enabled {border-color:#507497}
+  .bottom-nav button:not([aria-current]):hover {color:#d7edff;background:#17283d;border-radius:16px}
+  .tools .icon-button:hover,#settings:hover,.sheet-head .icon-button:hover {border-color:#6295c7}
+}
 .activity-open .activity-icon {display:grid;place-items:center;width:38px;height:38px;border-radius:14px;color:#8dcfff;background:#213b58;box-shadow:inset 0 1px #d0ecff14}
 .activity-open .activity-icon svg {width:20px;height:20px}
 [data-tone=in] .activity-icon {background:#123d39;color:#69e8bb}
@@ -663,13 +668,10 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
 }
 .quick-actions button {font-weight:590;color:#e0eaf8}
 .assets {border-top:0}
-.asset-head {color:#9baec7;padding-inline:12px}
-.token-list:not(:empty),.activity-group,.setting-group,#payouts .payout,.sheet .sheet-list,.review-receipt,.fx-panel,.request-summary {
+.asset-head {color:#9baec7;padding-inline:calc(var(--asset-inset) + 1px)}
+.token-list:not(:empty),.activity-group,.setting-group,#payouts .payout,.sheet .admin-detail,.request-summary {
   background:var(--panel);border:var(--edge);box-shadow:var(--lift);border-radius:20px
 }
-.token-list:not(:empty) {padding:2px 11px}
-.token-list .token-row[role=button] {margin-inline:0;padding-inline:0;width:100%}
-.token-list .token-row + .token-row:before {left:50px;right:0;background:#abcfff15}
 .asset-title,.asset-amount strong,.activity-value strong {font-weight:650;letter-spacing:-.022em}
 .asset-amount,.activity-value,.market-trend,.review-receipt {font-variant-numeric:tabular-nums}
 .asset-label,.market-trend,.activity-copy time,#payouts .payout small {color:#a1b6cf}
@@ -682,10 +684,10 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
 .setting {font-weight:570}
 .sheet {background:linear-gradient(155deg,#17263b,#0d1624 50%);border:var(--edge);box-shadow:0 -16px 70px #0005}
 .sheet::backdrop {background:#020711b8;backdrop-filter:blur(5px)}
-.sheet input:not([type=radio]):not(#username),.sheet select:not(.asset-chip select) {
+.sheet input:where(:not([type=radio],#username,.fx-panel input,.fee-calculator input)),.sheet select:not(.asset-chip select) {
   border-radius:14px;box-shadow:inset 0 2px 6px #0002
 }
-.sheet input:not([type=radio]):focus-visible,.sheet select:focus-visible,button:focus-visible {
+.sheet input:where(:not([type=radio],#username,.fx-panel input,.fee-calculator input)):focus-visible,.sheet select:focus-visible,button:focus-visible {
   outline:2px solid #75caff;outline-offset:2px
 }
 .sheet .primary,.primary,#welcome-create {
@@ -700,7 +702,6 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   border-radius:16px;box-shadow:inset 0 0 0 1px #83cbff1c
 }
 @media(max-width:360px) {
-  .token-list:not(:empty) {padding-inline:6px}
   .setting .wallet-glyph {padding:3px}
   #payouts .payout {padding:12px;gap:10px}
 }

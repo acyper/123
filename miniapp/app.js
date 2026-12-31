@@ -1,4 +1,4 @@
-const UI_VERSION = "14";
+const UI_VERSION = "15";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -360,6 +360,7 @@ function tokenRow(currency, amount) {
   money.append(el("strong", balancesHidden ? "•••" : formatAmount(amount)),equivalent);
   const amountLength=Math.max(money.firstChild.textContent.length, equivalent.textContent.length);
   money.classList.toggle("long",amountLength>10);
+  money.classList.toggle("stacked",amountLength>12);
   money.classList.toggle("extra-long",amountLength>16);
   row.append(identity,money);
   if (chartsEnabled || fiat) {
@@ -1113,7 +1114,6 @@ registration.addEventListener("submit", async (event) => {
   }
 });
 
-const splash = $("#splash");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const cardDialog = $("#card-dialog");
 const stage = $("#card-stage");
@@ -1186,17 +1186,6 @@ stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = levelCa
 cardDialog.addEventListener("close", levelCard);
 reducedMotion.addEventListener("change", levelCard);
 
-function finishLaunch() {
-  if (reducedMotion.matches) {
-    splash.remove();
-    return;
-  }
-  splash.classList.add("leaving");
-  splash.addEventListener("animationend", (event) => {
-    if (event.target === splash) splash.remove();
-  });
-}
-
 // Presentation only. Server routes check the authenticated Telegram account.
 function setAdminView(enabled) {
   adminView = enabled;
@@ -1209,7 +1198,7 @@ function setAdminView(enabled) {
 
 async function start() {
   setAdminView(false);
-  announce(notice, tr("Загружаем кошельки…"));
+  announce(notice, tr(walletSession ? "Загружаем кошельки…" : "Загружаем…"));
   try {
     const mode = await request("/api/mode");
     if(mode.production){
@@ -1252,7 +1241,7 @@ function refreshWallet() {
 setInterval(refreshWallet, 30000);
 document.addEventListener("visibilitychange", refreshWallet);
 setupPreferences();
-start().finally(finishLaunch);
+start();
 
 
 function marketSheet(code, amount, icon) {

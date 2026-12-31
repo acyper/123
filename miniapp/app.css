@@ -144,7 +144,6 @@ input, select { width: 100%; margin-top: 6px; min-height: 44px; padding: 9px 12p
 .asset-head { color: var(--muted); padding: 3px 4px 8px; font-size: .72rem; }
 .asset-head span:nth-child(2), .market-trend { text-align: center; }
 .asset-head span:last-child, .asset-amount { text-align: right; }
-.token-list { border-block: 1px solid var(--line); }
 .token-row { min-height: 62px; padding: 7px 4px; }
 .token-row + .token-row { border-top: 1px solid #1c2837; }
 .asset-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -293,36 +292,9 @@ html:has(.sheet[open]) { overflow: hidden; }
 .fee-values p { font-size: 14px; color: #b7c8dc; }
 .fee-net { color: white; }
 .fee-caption { border-top: 1px solid var(--line); padding-top: 12px; line-height: 1.5; }
-#splash {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 16px;
-  font-size: 25px;
-  letter-spacing: -.045em;
-  background: #090d15;
-  pointer-events: auto;
-}
-#splash svg { display: block; }
-#splash.leaving { display: none; }
 @keyframes rise {
   from { transform: translateY(13px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
-}
-@keyframes logo-in {
-  from { transform: translateY(12px) scale(.62); opacity: 0; }
-  70% { transform: scale(1.045); opacity: 1; }
-  to { transform: scale(1) translateY(0); opacity: 1; }
-}
-@keyframes logo-out {
-  to { transform: scale(.89) translateY(-5px); opacity: 0; }
-}
-@keyframes dissolve {
-  from { opacity: 1; }
-  to { opacity: 0; visibility: hidden; }
 }
 @keyframes drawer-in {
   from { transform: translateY(32px); opacity: 0; }
@@ -335,20 +307,9 @@ html:has(.sheet[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root { --ease: cubic-bezier(.2,.8,.25,1); }
-  #splash svg { animation: logo-in .48s var(--ease) both; }
-  #splash.leaving svg { animation: logo-in .48s var(--ease) both, logo-out .3s .49s ease-in both; }
-  #splash strong { animation: rise .36s .08s var(--ease) both; }
-  #splash.leaving { display: grid; animation: dissolve .32s .49s ease-in-out forwards; }
   .registration, .page-section, .balance-card, .sheet[open] {
     animation: rise .32s var(--ease) both;
   }
-  #splash.leaving ~ .shell .registration,
-  #splash.leaving ~ .shell .registration input,
-  #splash.leaving ~ .shell .registration .primary,
-  #splash.leaving ~ .shell .balance-card,
-  #splash.leaving ~ .shell .quick-actions,
-  #splash.leaving ~ .shell .service-strip,
-  #splash.leaving ~ .shell .assets { animation-delay: .4s; }
   .registration input, .registration .primary, .quick-actions, .service-strip, .assets {
     animation: rise .34s .05s var(--ease) both;
   }
@@ -397,7 +358,6 @@ html:has(.sheet[open]) { overflow: hidden; }
 }
 
 .token-row[role=button] { cursor:pointer; }
-.token-row[role=button]:hover { background:#19283b; }
 .quotes { display:grid; gap:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
 .quotes>div,.quotes footer,.quotes section div { display:flex; align-items:center; gap:10px; justify-content:space-between; }
 .quotes strong { display:block; font-size:clamp(18px,5.8vw,25px); color:white; }
@@ -426,7 +386,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 
 /* Ambient light and action accents */
 .shell { background:radial-gradient(ellipse 75% 340px at 90% 60px,#11274077,transparent),#090d15; }
-.brand svg,#splash svg { filter:drop-shadow(0 0 7px #28bcff22); }
+.brand svg { filter:drop-shadow(0 0 7px #28bcff22); }
 .balance-card {
   background:radial-gradient(ellipse at 98% 4%,#26638a77,transparent 58%),
     linear-gradient(125deg,#183752,#102239 64%,#22284a);
@@ -448,7 +408,9 @@ html:has(.sheet[open]) { overflow: hidden; }
   .balance-card::before { animation:contours 1.3s ease-out both; }
   .token-row { transition:background-color .18s ease; }
   .quick-actions button .action-icon { transition:transform .18s ease; }
-  .quick-actions button:hover .action-icon { transform:translateY(-2px); }
+  @media (hover:hover) and (pointer:fine) {
+    .quick-actions button:hover:not(:active) .action-icon { transform:translateY(-2px); }
+  }
 }
 @keyframes contours { from { opacity:0; transform:translateX(12%) rotate(-24deg); } }
 .quick-actions button:first-child .action-icon,.primary {
@@ -551,7 +513,6 @@ html:has(#card-dialog[open]) { overflow:hidden; }
 .setting-group { background:#101a28; border-radius:17px; padding:0 14px; margin:14px 0; }
 .setting { display:flex; align-items:center; text-align:left; width:100%; min-height:54px;
   font-size:14px; gap:11px; padding:8px 0; border:0; background:none; font-weight:550; }
-.setting + .setting { border-top:1px solid #ffffff10; }
 .setting .icon { color:#b3cae2; }
 .setting .icon:last-child { --icon-size:15px; }
 .setting small,.setting i { margin-left:auto; color:var(--blue); }
