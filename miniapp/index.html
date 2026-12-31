@@ -8,14 +8,14 @@
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css?v=visual13">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=visual13">
+  <link rel="stylesheet" href="/wallet.css?v=visual14">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/language.js?v=visual13"></script>
-  <script defer src="/controls.js?v=visual13-refresh"></script>
-  <script defer src="/preferences.js?v=visual13"></script>
+  <script defer src="/controls.js?v=visual14"></script>
+  <script defer src="/preferences.js?v=visual14"></script>
   <link rel="stylesheet" href="/account.css?v=visual13">
   <script defer src="/account.js?v=visual13"></script>
-  <script defer src="/app.js?v=visual13"></script>
+  <script defer src="/app.js?v=visual14"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -25,6 +25,7 @@
       <path id="glyph-percent" d="M5 19 19 5M10 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm10 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
       <path id="glyph-eye" d="M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
       <path id="glyph-headphones" d="M3 15v-3a9 9 0 0 1 18 0v5q0 4-5 4h-3M3 12h3q2 0 2 2v2q0 2-2 2H5q-2 0-2-2ZM21 12h-3q-2 0-2 2v2q0 2 2 2h2"/>
+      <path id="glyph-copy" d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M5 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/>
       <path id="glyph-lock" d="M7 10V7a5 5 0 1 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm6 4v3"/>
       <path id="glyph-chart" d="M4 20v-6m6 6V9m6 11v-4m5 4V9M3 9l7-6 6 7 5-6"/>
       <path id="glyph-snow" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10l3-1V6m10 0v3l3 1M4 14l3 1v3m10 0v-3l3-1"/>
@@ -54,6 +55,50 @@
     <path id="snowcap" transform="translate(0 4)" fill="#effaff" d="M7 25Q9 12 23 10Q28 -3 44 2Q55 -7 69 1Q80 -4 92 3Q114 0 121 18Q112 23 104 18Q99 17 99 24Q96 32 91 23L89 15Q76 11 67 14L39 13Q34 13 34 21Q30 30 25 21Q17 27 7 25Z"/>
     </defs>
   </svg>
+  <template id="unlock-intro">
+    <div class="unlock-intro" aria-hidden="true">
+      <svg class="unlock-ribbons" viewBox="0 0 480 280" fill="none">
+        <defs>
+          <linearGradient id="ribbon-light">
+            <stop stop-color="#478cff" stop-opacity="0"/>
+            <stop offset=".24" stop-color="#599cff"/>
+            <stop offset=".53" stop-color="#7edfff" stop-opacity="0"/>
+            <stop offset=".78" stop-color="#56beff"/>
+            <stop offset="1" stop-color="#446bff" stop-opacity="0"/>
+          </linearGradient>
+          <path id="unlock-wave" d="M0 193C138 192 127 40 242 110S381 146 480 30"/>
+        </defs>
+        <g stroke="url(#ribbon-light)" stroke-width=".75">
+          <use href="#unlock-wave"/>
+          <use href="#unlock-wave" transform="rotate(4 240 110)" opacity=".72"/>
+          <use href="#unlock-wave" transform="rotate(8 240 110)" opacity=".5"/>
+          <use href="#unlock-wave" transform="rotate(12 240 110)" opacity=".32"/>
+          <use href="#unlock-wave" transform="rotate(16 240 110)" opacity=".18"/>
+        </g>
+      </svg>
+      <svg class="unlock-mark" viewBox="0 0 130 128">
+        <defs>
+          <clipPath id="unlock-cut"><use href="#diamond"/></clipPath>
+          <linearGradient id="unlock-light">
+            <stop stop-color="white" stop-opacity="0"/>
+            <stop offset=".65" stop-color="#efffff" stop-opacity=".85"/>
+            <stop offset="1" stop-color="white" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <use href="#diamond"/>
+        <g clip-path="url(#unlock-cut)">
+          <path fill="#dcffff" opacity=".27" d="M0 32 27 5H103L37 16Z"/>
+          <path fill="#143aaf" opacity=".34" d="M0 56 37 76 65 125Z"/>
+          <path fill="#97eaff" opacity=".42" d="M103 5 130 32 100 88Z"/>
+          <path fill="#96efff" opacity=".35" d="M54 61 88 101 65 125Z"/>
+          <g transform="skewX(-22)">
+            <rect class="unlock-shine" x="-60" width="56" height="128" fill="url(#unlock-light)"/>
+          </g>
+        </g>
+      </svg>
+      <strong>Runo<span>Wallet</span></strong>
+    </div>
+  </template>
   <div id="splash" aria-hidden="true">
     <svg width="100" height="100" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/><use class="frost" href="#snowcap"/></svg>
     <strong>RunoWallet</strong>

@@ -126,6 +126,41 @@ function adminDate(date) {
   return new Date(date).toLocaleString(locale,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 }
 
+function telegramCopyButton(handle) {
+  const name="@"+handle;
+  const button=action("",copy,"admin-copy");
+  const caption=el("span",name);
+  button.append(glyph("copy"),caption);
+  button.setAttribute("aria-label",labelFor("Скопировать Telegram ","Copy Telegram ")+name);
+  button.setAttribute("aria-live","polite");
+  button.title="Telegram "+name;
+  let reset;
+  async function copy() {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(name);
+      caption.textContent=labelFor("Скопировано","Copied");
+      button.classList.add("copied");
+    } catch {
+      // Some WebViews deny clipboard access. Offer selectable text instead.
+      if (!button.isConnected) return;
+      const field=el("input",undefined,"admin-handle");
+      field.readOnly=true;
+      field.value=name;
+      field.setAttribute("aria-label",labelFor("Скопируйте Telegram-юзернейм","Copy Telegram username"));
+      field.onblur=()=>field.replaceWith(button);
+      button.replaceWith(field);
+      field.focus();
+      field.select();
+    }
+    reset=setTimeout(()=>{
+      caption.textContent=name;
+      button.classList.remove("copied");
+    },1600);
+  }
+  return button;
+}
+
 function adminRefresh(reload) {
   const button=action("",()=>reload(),"admin-refresh secondary");
   button.setAttribute("aria-live","polite");
@@ -171,9 +206,12 @@ async function adminPanel(saved={}) {
           const position={query:search.value,scope,limit,scroll:sheetContent.scrollTop};
           adminWallet(wallet,result.owner,()=>adminPanel(position));
         },"admin-row");
-        row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id+(wallet.handle?" · TG @"+wallet.handle:"")));
+        row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id));
         if(wallet.blocked)row.classList.add("blocked");
-        list.append(row);
+        const entry=el("div",undefined,"admin-account");
+        entry.append(row);
+        if(wallet.handle)entry.append(telegramCopyButton(wallet.handle));
+        list.append(entry);
       }
       more.hidden=matches.length<=limit;
       if(!matches.length)list.append(el("p",tr("Кошельки не найдены."),"muted"));
@@ -363,6 +401,7 @@ async function adminWallet(wallet, owner, backToList) {
     const identity=el("details",undefined,"admin-summary");
     identity.append(el("summary","Telegram ID "+wallet.telegram_id),el("code",wallet.address));
     box.append(back,identity);
+    if(wallet.handle)box.append(telegramCopyButton(wallet.handle));
     const balances = Object.entries(info.balances).map(([code, value]) => formatAmount(value) + " " + code);
     box.append(el("p",balancesHidden?"•••":balances.join(" · ") || tr("Нулевой баланс"),"admin-amounts"));
     function manage(kind, operation) {

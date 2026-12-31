@@ -95,6 +95,19 @@ function transactionDetail(op) {
   showSheet(title,[box]);
 }
 
+function showUnlockIntro() {
+  if (reducedMotion.matches) return;
+  const intro = $("#unlock-intro").content.firstElementChild.cloneNode(true);
+  document.body.append(intro);
+  // Never leave an overlay behind if the WebView interrupts the animation.
+  const fallback = setTimeout(()=>intro.remove(), 1500);
+  intro.addEventListener("animationend", event=>{
+    if (event.target !== intro) return;
+    clearTimeout(fallback);
+    intro.remove();
+  });
+}
+
 function enterPin(mode) {
   const panel = $("#pin-panel");
   const changing = mode === "change";
@@ -148,7 +161,10 @@ function enterPin(mode) {
     panel.hidden = true;
     panel.replaceChildren();
     if (changing) $("#dashboard").hidden = $("#navigation").hidden = $("#settings").hidden = false;
-    else start();
+    else {
+      start();
+      showUnlockIntro();
+    }
   }
   async function press(key) {
     if (busy) return;

@@ -463,13 +463,27 @@ button {letter-spacing:inherit}
 .admin-summary p,.admin-summary code {margin-top:5px}
 #sheet-content .admin-search {margin:0;min-height:42px;width:100%;font-size:14px}
 .admin-list,.sheet .journal-list {display:grid;grid-template-columns:minmax(0,1fr);margin:0;gap:0}
+.admin-account {
+  display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #253142
+}
+.admin-copy {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
+  padding:0 10px;border:1px solid #79c7ff24;border-radius:12px;background:#67baff0d;
+  color:#9ad5ff;font-size:12px;font-weight:560;overflow-wrap:anywhere
+}
+.admin-copy .wallet-glyph {flex:none;width:16px;height:16px}
+.admin-account .admin-copy,.admin-account .admin-handle {max-width:51%;min-width:0}
+.sheet input.admin-handle[readonly] {user-select:text;-webkit-user-select:text;margin:0;font-size:16px}
+.sheet .admin-detail {padding:12px}
+.admin-copy.copied {background:#44ddab12;color:var(--green)}
 .admin-row {
-  display:flex;gap:6px;min-height:47px;align-items:center;text-align:left;border-bottom:1px solid #253142;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;flex:1;min-width:0;
+  min-height:47px;align-content:center;text-align:left;overflow-wrap:anywhere;
   color:#e4edf9;font-size:13px;border-radius:0;font-variant-numeric:tabular-nums;padding:0 2px
 }
-.admin-row:after {content:"›";font-size:20px;color:#859db8}
+.admin-row:after {grid-area:1/2/3/3;align-self:center;content:"›";font-size:20px;color:#859db8}
 .admin-row strong {font-weight:550}
-.admin-row small {margin-left:auto;color:#98acc4;font-size:11.5px}
+.admin-row small {color:#98acc4;font-size:11.5px}
 .admin-row.blocked strong,.admin-restrict {color:#ff95a0}
 .admin-row.blocked strong:before {content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin-right:5px}
 .admin-row:active,.journal-row:active {background:#192d46}
@@ -694,3 +708,49 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   .quick-actions .action-icon,.payout,.primary,.secondary,.bottom-nav button {transition:transform .15s ease,color .18s ease}
   .payout:active,.primary:active,.secondary:active,.bottom-nav button:active {transform:scale(.975)}
 }
+
+
+/* Successful PIN entry. Keep the mark and light on separate layers. */
+.unlock-intro {
+  position:fixed;inset:0;z-index:12;display:grid;place-content:center;justify-items:center;
+  gap:20px;overflow:hidden;background:radial-gradient(ellipse 75% 55% at 50% 44%,#102648,#080e19 78%);
+  animation:unlock-reveal 1150ms ease-in-out both
+}
+.unlock-intro::before {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(closest-side at 50% 46%,#158aff42,transparent);
+  animation:unlock-glow 1s ease-out both
+}
+.unlock-ribbons {
+  position:absolute;top:50%;left:50%;width:clamp(440px,132vw,760px);
+  transform:translate(-50%,-50%);animation:unlock-lines 1080ms ease-in-out both
+}
+.unlock-mark {
+  width:clamp(86px,25vw,110px);overflow:visible;
+  filter:drop-shadow(0 10px 19px #1675fe59);
+  animation:unlock-arrive 570ms cubic-bezier(.17,.8,.27,1) both
+}
+.unlock-shine {animation:unlock-sweep 560ms 240ms cubic-bezier(.37,0,.32,1) both}
+.unlock-intro strong {
+  position:relative;font-size:26px;line-height:1.1;font-weight:750;letter-spacing:-.05em;
+  animation:unlock-name 460ms 175ms cubic-bezier(.2,.8,.2,1) both
+}
+.unlock-intro strong span {color:#abd7ff;font-weight:570}
+@keyframes unlock-arrive {
+  from {opacity:0;transform:translateY(17px) scale(.64)}
+  68% {opacity:1;transform:translateY(-2px) scale(1.035)}
+  to {opacity:1;transform:none}
+}
+@keyframes unlock-sweep {to {transform:translateX(245px)}}
+@keyframes unlock-glow {from {opacity:0;transform:scale(.5)} 60% {opacity:1} to {opacity:.55}}
+@keyframes unlock-name {from {opacity:0;transform:translateY(10px);letter-spacing:.015em}}
+@keyframes unlock-lines {
+  from {opacity:0;transform:translate(-57%,-44%) rotate(-7deg)}
+  50% {opacity:.62}
+  to {opacity:0;transform:translate(-44%,-54%) rotate(5deg)}
+}
+@keyframes unlock-reveal {
+  0%,72% {opacity:1}
+  100% {opacity:0;transform:scale(1.05)}
+}
+@media (prefers-reduced-motion:reduce) {.unlock-intro {display:none}}
