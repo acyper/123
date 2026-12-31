@@ -8,14 +8,14 @@
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css?v=visual15">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=visual16">
+  <link rel="stylesheet" href="/wallet.css?v=visual17">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/language.js?v=visual13"></script>
-  <script defer src="/controls.js?v=visual14"></script>
-  <script defer src="/preferences.js?v=visual14"></script>
+  <script defer src="/controls.js?v=visual17"></script>
+  <script defer src="/preferences.js?v=visual17"></script>
   <link rel="stylesheet" href="/account.css?v=visual13">
-  <script defer src="/account.js?v=visual13"></script>
-  <script defer src="/app.js?v=visual16"></script>
+  <script defer src="/account.js?v=visual17"></script>
+  <script defer src="/app.js?v=visual17"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
@@ -173,7 +173,7 @@
             </div>
 
             <p class="total" id="total" aria-live="polite">—</p>
-            <p class="balance-note" id="balance-note" hidden></p>
+            <p id="market-day" hidden></p>
             <p class="balance-note" id="price-status"></p>
             <button class="wallet-picker" type="button" id="wallet-picker" aria-label="Выбрать кошелёк">
               <svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-wallet"/></svg>
@@ -192,6 +192,7 @@
             <div class="section-head">
               <h2 id="tokens-title">Активы</h2>
               <div class="tools">
+                <button id="positive-only" class="icon-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" class="wallet-glyph" aria-hidden="true"><path d="M3 5h18M6 12h12m-9 7h6"/></svg></button>
                 <button class="icon-button" type="button" id="search-toggle" aria-label="Поиск токенов" aria-expanded="false" aria-controls="token-search" title="Поиск токенов"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-search"/></svg></button>
                 <button class="icon-button" type="button" id="sort" aria-label="Сортировать по балансу" aria-pressed="false" title="Сортировать по балансу"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-sort"/></svg></button>
               </div>
@@ -206,6 +207,7 @@
 
         <section class="page-section" id="screen-history" aria-labelledby="history-title" hidden>
           <h2 id="history-title">История</h2>
+          <div id="history-tools"></div>
           <p id="history-status" class="notice" role="status"></p>
           <p id="empty-history" class="empty" hidden>Операций пока нет.</p>
           <ul id="operations" class="history-list" hidden></ul>

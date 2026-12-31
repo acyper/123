@@ -126,10 +126,18 @@ function adminDate(date) {
   return new Date(date).toLocaleString(locale,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 }
 
-function telegramCopyButton(handle) {
+function highlightMatch(node,value,term){
+  const text=String(value);
+  const i=term?text.toLowerCase().indexOf(term):-1;
+  if(i<0)node.textContent=text;
+  else node.replaceChildren(text.slice(0,i),el("mark",text.slice(i,i+term.length)),text.slice(i+term.length));
+  return node;
+}
+
+function telegramCopyButton(handle,term="") {
   const name="@"+handle;
   const button=action("",copy,"admin-copy");
-  const caption=el("span",name);
+  const caption=highlightMatch(el("span"),name,term);
   button.append(glyph("copy"),caption);
   button.setAttribute("aria-label",labelFor("Скопировать Telegram ","Copy Telegram ")+name);
   button.setAttribute("aria-live","polite");
@@ -139,6 +147,7 @@ function telegramCopyButton(handle) {
     clearTimeout(reset);
     try {
       await navigator.clipboard.writeText(name);
+      toast(labelFor("Юзернейм скопирован","Username copied"));
       caption.textContent=labelFor("Скопировано","Copied");
       button.classList.add("copied");
     } catch {
@@ -154,7 +163,7 @@ function telegramCopyButton(handle) {
       field.select();
     }
     reset=setTimeout(()=>{
-      caption.textContent=name;
+      highlightMatch(caption,name,term);
       button.classList.remove("copied");
     },1600);
   }
@@ -206,11 +215,13 @@ async function adminPanel(saved={}) {
           const position={query:search.value,scope,limit,scroll:sheetContent.scrollTop};
           adminWallet(wallet,result.owner,()=>adminPanel(position));
         },"admin-row");
-        row.append(el("strong","@"+wallet.username),el("small","ID "+wallet.telegram_id));
+        const field=term && wallet.address.toLowerCase().includes(term) && !String(wallet.telegram_id).includes(term)
+          ? wallet.address : "ID "+wallet.telegram_id;
+        row.append(highlightMatch(el("strong"),"@"+wallet.username,term),highlightMatch(el("small"),field,term));
         if(wallet.blocked)row.classList.add("blocked");
         const entry=el("div",undefined,"admin-account");
         entry.append(row);
-        if(wallet.handle)entry.append(telegramCopyButton(wallet.handle));
+        if(wallet.handle)entry.append(telegramCopyButton(wallet.handle,term));
         list.append(entry);
       }
       more.hidden=matches.length<=limit;
@@ -223,6 +234,18 @@ async function adminPanel(saved={}) {
       else if(i===2)reviewAdmin(tabs);
       else showWallets();
     });
+    const badge=el("span","","request-count");
+    badge.hidden=true;
+    tabs.lastChild.append(badge);
+    tabs.updateCount=rows=>{
+      const count=rows.filter(r=>r.state===0).length;
+      badge.hidden=!count;
+      badge.textContent=String(count);
+      badge.title=labelFor("Новые заявки","New requests");
+    };
+    request("/api/admin/reviews").then(rows=>{
+      if(!tabs.reviewsOpened)tabs.updateCount(rows);
+    }).catch(()=>{});
     const refresh=adminRefresh(()=>adminPanel({query:search.value,scope,limit,scroll:sheetContent.scrollTop}));
     refresh.state(false,true);
     function showWallets(){
@@ -237,9 +260,19 @@ async function adminPanel(saved={}) {
 
 function reviewAdmin(tabs){
   const search=adminSearch(labelFor("Имя или номер заявки","Name or request number"));
-  const filter=el("select");
-  filter.setAttribute("aria-label",labelFor("Статус","Status"));
-  filter.append(new Option(labelFor("Все статусы","All statuses"),""),...[0,1,2,3].map(n=>new Option(reviewStage(n).textContent,n)));
+  tabs.reviewsOpened=true;
+  const methods={sbp:"СБП",card:labelFor("Карты","Cards"),stars:"Stars",external:labelFor("Внешние","External")};
+  let stage=-1,method="";
+  const filters=adminTabs([labelFor("Все","All"),labelFor("Новые","New"),labelFor("В работе","Active"),
+    labelFor("Закрыты","Closed"),labelFor("Отклонены","Rejected")],i=>{stage=i-1;render();});
+  filters.className="review-filters";
+  const methodBar=adminTabs([labelFor("Все","All"),...Object.values(methods)],i=>{
+    method=Object.keys(methods)[i-1]||"";
+    render();
+  });
+  methodBar.className="review-filters methods";
+  methodBar.setAttribute("role","group");
+  methodBar.setAttribute("aria-label",labelFor("Способ вывода","Withdrawal method"));
   const list=el("div",undefined,"admin-reviews");
   const hint=el("p",labelFor("Завершение рассмотрения не подтверждает выплату.","Closing a review does not confirm payment."),"muted small");
   const status=el("p","","notice");
@@ -248,13 +281,27 @@ function reviewAdmin(tabs){
     list.replaceChildren();
     const term=search.value.trim().replace(/^[@#]/,"").toLowerCase();
     for(const r of rows){
-      if(filter.value!=="" && Number(filter.value)!==r.state)continue;
+      if(stage!==-1 && stage!==r.state || method && method!==r.kind)continue;
       if(!r.username.toLowerCase().includes(term)&&!String(r.id).includes(term)&&!String(r.telegram_id).includes(term))continue;
       const item=el("details"), summary=el("summary");
-      const date=adminDate(r.created.replace(" ","T")+"Z");
+      const date=adminDate(reviewTime(r.created));
       summary.append(el("strong","#"+r.id+" · @"+r.username),reviewStage(r.state),el("small",date+" · "+reviewText(r)));
-      item.append(summary,el("p","Telegram ID "+r.telegram_id,"muted small"));
-      if(r.kind==="sbp" && r.phone)item.append(el("p",labelFor("Телефон","Phone")+" · "+r.phone));
+      item.append(summary,copyField(labelFor("Номер заявки","Request ID"),r.id),copyField("Telegram ID",r.telegram_id),copyField(labelFor("Кошелёк","Wallet"),"@"+r.username));
+      const times=el("div",undefined,"review-times");
+      for(const [stamp,label] of [[r.created,labelFor("Создана","Created")],[r.updated_at||r.updated,labelFor("Обновлена","Updated")]]){
+        if(!stamp)continue;
+        const t=reviewTime(stamp);
+        if(Number.isNaN(t.getTime()))continue;
+        const line=el("p",label+" · "+t.toLocaleString(locale));
+        const minutes=Math.floor((t-Date.now())/60000);
+        const unit=Math.abs(minutes)>=1440?"day":Math.abs(minutes)>=60?"hour":"minute";
+        const scale={day:1440,hour:60,minute:1}[unit];
+        line.append(el("small",new Intl.RelativeTimeFormat(locale,{numeric:"auto"}).format(Math.trunc(minutes/scale),unit)));
+        times.append(line);
+      }
+      item.append(times);
+      if(r.kind==="sbp" && r.phone)item.append(copyField(labelFor("Телефон","Phone"),r.phone));
+      if(r.kind==="external" && r.destination)item.append(copyField(labelFor("Адрес","Address"),r.destination));
       if(r.state<2)item.append(action(labelFor("Отклонить","Reject"),()=>{
         if(window.confirm(labelFor("Отклонить заявку №","Reject request #")+r.id+"?"))load({id:r.id,state:r.state,reject:true});
       }));
@@ -272,6 +319,9 @@ function reviewAdmin(tabs){
     announce(status,tr("Загружаем…"));
     try{
       rows=await request("/api/admin/reviews",body);
+      tabs.updateCount(rows);
+      filters.children[1].textContent=labelFor("Новые","New")+" "+rows.filter(r=>r.state===0).length;
+      if(body)toast(labelFor("Статус обновлён","Status updated"));
       if(body)loadOverview(true);
       announce(status,"");
       render();
@@ -279,8 +329,8 @@ function reviewAdmin(tabs){
     }catch(error){refresh.state(false);announce(status,error.message,true);}
     finally{list.inert=false;}
   }
-  filter.onchange=search.oninput=render;
-  showSheet(tr("Админ-панель"),[tabs,refresh.button,search,filter,hint,status,list]);
+  search.oninput=render;
+  showSheet(tr("Админ-панель"),[tabs,refresh.button,search,filters,methodBar,hint,status,list]);
   load();
 }
 
@@ -370,11 +420,11 @@ function adminJournal(allWallets, tabs) {
     try {
       const {items:[entry]} = await request("/api/admin/journal",{id,all_wallets:true});
       if (!entry) throw new Error(tr("Операция не найдена."));
-      box.replaceChildren(el("strong",journalKinds[entry.kind]+" · "+formatAmount(entry.amount)+" "+entry.currency),
+      box.replaceChildren(copyField(labelFor("ID операции","Transaction ID"),entry.id),el("strong",journalKinds[entry.kind]+" · "+formatAmount(entry.amount)+" "+entry.currency),
         el("small",new Date(entry.created_at).toLocaleString(locale)+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone,"muted"));
       for (const [side,label,name] of [["source",tr("Отправитель"),entry.from],["recipient",tr("Получатель"),entry.to]]) {
         if (!entry[side]) continue;
-        box.append(el("strong",label+" · @"+name),el("code",entry[side]),
+        box.append(copyField(label,"@"+name),copyField(labelFor("Адрес","Address"),entry[side]),
           el("p",tr("Баланс до и после · ")+entry.balances[side].map(formatAmount).join(" → ")+" "+entry.currency,"muted"));
       }
       if (entry.actor) box.append(el("p",tr("Администратор · ")+entry.actor),el("p",tr("Основание · ")+entry.reason));
@@ -399,7 +449,9 @@ async function adminWallet(wallet, owner, backToList) {
     box.classList.add("admin-detail");
     const back=action("‹  "+tr("Все кошельки"),backToList,"admin-back");
     const identity=el("details",undefined,"admin-summary");
-    identity.append(el("summary","Telegram ID "+wallet.telegram_id),el("code",wallet.address));
+    identity.append(el("summary",labelFor("Реквизиты","Identifiers")+" · "+wallet.telegram_id),
+      copyField("Telegram ID",wallet.telegram_id),copyField(labelFor("Кошелёк","Wallet"),"@"+wallet.username),
+      copyField(labelFor("Адрес","Address"),wallet.address));
     box.append(back,identity);
     if(wallet.handle)box.append(telegramCopyButton(wallet.handle));
     const balances = Object.entries(info.balances).map(([code, value]) => formatAmount(value) + " " + code);
@@ -427,9 +479,10 @@ async function adminWallet(wallet, owner, backToList) {
       const parties = (entry.from ? "@" + entry.from : tr("Начисление")) + " → " +
         (entry.to ? "@" + entry.to : tr("Списание"));
       const summary=el("summary");
+      if(entry.id!=null)item.append(copyField(labelFor("ID операции","Transaction ID"),entry.id));
       summary.append(el("strong","№"+entry.id+" · "+formatAmount(entry.amount)+" "+entry.currency),
         el("small",adminDate(entry.created_at)),el("small",parties));
-      item.append(summary);
+      item.prepend(summary);
       if (entry.reason) item.append(el("p", entry.reason));
       if (entry.reversed || entry.reverses) {
         item.append(el("p", entry.reversed ? tr("Отменена") : tr("Отмена №") + entry.reverses));
@@ -514,4 +567,178 @@ function adminForm(wallet, owner, kind, entry, backToList) {
     showSheet(adminLabels[kind], [el("p", summary), el("p", body.reason, "muted"), status, controls]);
   };
   showSheet(adminLabels[kind], [form]);
+}
+
+// Timeline filters operate on the loaded rows, without mixing monetary units.
+let historyOptions={};
+let historySource=[];
+const historyLabels={
+  in:["Входящие","Incoming"],out:["Исходящие","Outgoing"],swap:["Обмен","Swap"],
+  reverse:["Отмены","Reversals"],review:["Заявки","Requests"],transfer:["Перевод","Transfer"],
+  new:["Новые","New"],processing:["В обработке","Processing"],pending:["Ожидают","Pending"],
+  reviewed:["Рассмотрены","Reviewed"],rejected:["Отклонены","Rejected"],cancelled:["Отменены","Cancelled"],
+  done:["Проведены","Posted"],failed:["Не отправлены","Not sent"],paid:["Выплачены","Paid"],confirmed:["Подтверждены","Confirmed"]
+};
+function matchesHistory(row){
+  const m=row.meta;
+  const f=historyOptions;
+  if(!m)return true;
+  if(f.kind && m.kind!==f.kind || f.status && m.status!==f.status)return false;
+  const time=Number(row.dataset.time);
+  if(f.from && time<new Date(f.from+"T00:00:00").getTime())return false;
+  if(f.to && time>new Date(f.to+"T23:59:59.999").getTime())return false;
+  if(f.currency && f.currency!==m.currency && f.currency!==m.target)return false;
+  if(!f.min && !f.max)return true;
+  const amount=comparableAmount(String(f.currency && f.currency===m.target?m.received:m.amount));
+  return (!f.min || amount>=comparableAmount(f.min)) && (!f.max || amount<=comparableAmount(f.max));
+}
+
+function setupHistoryFilters(){
+  const bar=$("#history-tools");
+  for(const key of ["","in","out"]){
+    const button=action(key?labelFor(...historyLabels[key]):labelFor("Все","All"),()=>{
+      historyOptions=key?{...historyOptions,kind:key}:{};
+      drawHistory();
+    },"filter-chip");
+    button.dataset.kind=key;
+    bar.append(button);
+  }
+  const filters=action("",historySheet,"filter-chip filter-more");
+  filters.title=labelFor("Фильтры","Filters");
+  filters.setAttribute("aria-label",filters.title);
+  filters.append(glyph("settings"),el("span"));
+  bar.append(filters);
+}
+function refreshHistoryControls(items){
+  historySource=items.map(i=>i.meta).filter(Boolean);
+  const count=Object.values(historyOptions).filter(Boolean).length;
+  for(const b of document.querySelectorAll("#history-tools [data-kind]")){
+    b.setAttribute("aria-pressed",String(b.dataset.kind?b.dataset.kind===historyOptions.kind:!count));
+  }
+  const more=$("#history-tools .filter-more");
+  more.setAttribute("aria-pressed",String(count>0));
+  more.lastChild.textContent=count?String(count):"";
+}
+function historySheet(){
+  const form=el("form",undefined,"history-fields");
+  form.autocomplete="off";
+  function field(key,title,values,type){
+    const label=el("label",title);
+    const input=el(values?"select":"input");
+    input.name=key;
+    if(values){
+      input.append(new Option(labelFor("Все","All"),""));
+      for(const value of new Set([...values,historyOptions[key]])){
+        if(value)input.append(new Option(historyLabels[value]?labelFor(...historyLabels[value]):value,value));
+      }
+    }else{
+      input.type=type;
+      if(type==="text"){
+        input.inputMode="decimal";
+        input.placeholder="0,00";
+        input.pattern="[0-9]+([.,][0-9]{1,18})?";
+        input.maxLength=32;
+      }
+    }
+    input.value=historyOptions[key]||"";
+    label.append(input);
+    form.append(label);
+  }
+  field("kind",labelFor("Тип","Type"),["in","out","review","swap","reverse",...historySource.map(m=>m.kind)]);
+  field("status",labelFor("Статус","Status"),historySource.map(m=>m.status));
+  field("currency",tr("Валюта"),historySource.flatMap(m=>[m.currency,m.target]));
+  field("from",labelFor("С даты","From"),null,"date");
+  field("to",labelFor("По дату","Through"),null,"date");
+  field("min",labelFor("Сумма от","Minimum"),null,"text");
+  field("max",labelFor("Сумма до","Maximum"),null,"text");
+  const error=el("p","","notice");
+  const apply=el("button",labelFor("Применить","Apply"),"primary");
+  apply.type="submit";
+  function finish(options){
+    historyOptions=options;
+    drawHistory();
+    sheet.close();
+    window.scrollTo(0,0);
+  }
+  form.append(error,action(tr("Сбросить"),()=>finish({})),apply);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const f=Object.fromEntries(new FormData(form));
+    f.min=f.min.replace(",",".");
+    f.max=f.max.replace(",",".");
+    if((f.from && f.to && f.from>f.to) || (f.min && f.max && comparableAmount(f.min)>comparableAmount(f.max))){
+      announce(error,labelFor("Проверьте границы диапазона","Check the range"),true);
+      return;
+    }
+    finish(f);
+  };
+  showSheet(labelFor("Фильтры истории","History filters"),[form]);
+}
+function monthSummary({section,date,items}){
+  const month=date.toLocaleDateString(locale,{month:"long",year:"numeric"});
+  const totals=new Map();
+  function add(code,amount,direction){
+    if(!code || !direction || !/^\d+(\.\d{1,18})?$/.test(String(amount)))return;
+    if(historyOptions.currency && historyOptions.currency!==code)return;
+    if(!totals.has(code))totals.set(code,{in:0n,out:0n});
+    totals.get(code)[direction]+=comparableAmount(String(amount));
+  }
+  for(const {meta:m} of items){
+    if(!m?.direction)continue;
+    add(m.currency,m.amount,m.direction);
+    if(m.kind==="swap")add(m.target,m.received,"in");
+  }
+  const details=el("details");
+  details.dataset.month=month;
+  const heading=el("summary");
+  heading.append(el("strong",month),el("small",labelFor("Итоги","Totals")));
+  details.append(heading);
+  const hint=el("small",labelFor("По показанным операциям, без заявок и отмен","Shown transactions, excluding requests and reversals"));
+  details.append(hint);
+  const amount=n=>balancesHidden?"•••":formatAmount((n/10n**18n)+"."+String(n%10n**18n).padStart(18,"0"));
+  for(const [code,values] of totals){
+    const line=el("div");
+    line.append(el("b",code),el("span",values.in?"+"+amount(values.in):"—"),el("span",values.out?"−"+amount(values.out):"—"));
+    details.append(line);
+  }
+  if(!totals.size)hint.textContent=labelFor("Нет проведённых операций для подсчёта","No posted transactions to total");
+  section.append(details);
+}
+
+function copyField(label,value){
+  const raw=String(value);
+  const row=action("",async()=>{
+    try{
+      await navigator.clipboard.writeText(raw);
+      toast(labelFor("Скопировано","Copied"));
+    }catch{
+      const input=Object.assign(el("input"),{value:raw,readOnly:true});
+      input.setAttribute("aria-label",label);
+      row.replaceWith(input);
+      input.onblur=()=>input.replaceWith(row);
+      input.focus();
+      input.select();
+    }
+  },"copy-field");
+  row.append(el("small",label),el("b",raw),glyph("copy"));
+  row.title=labelFor("Скопировать","Copy");
+  return row;
+}
+function finishReceipt(box,title,id,label=labelFor("ID операции","Transaction ID")){
+  box.classList.add("wallet-receipt");
+  const head=el("header");
+  const logo=$(".brand svg").cloneNode(true);
+  head.append(logo,el("b","RunoWallet"),el("small",labelFor("Детали операции","Details")));
+  box.prepend(head);
+  if(id!=null && id!=="")box.append(copyField(label,id));
+  const footer=el("footer",title);
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if(zone)footer.append(el("span",zone.replaceAll("_"," ")));
+  box.append(footer);
+}
+
+function reviewTime(value){
+  if(typeof value==="number")return new Date(value<1e12?value*1000:value);
+  const text=String(value).replace(" ","T");
+  return new Date(/Z$|[+-]\d\d:\d\d$/.test(text)?text:text+"Z");
 }

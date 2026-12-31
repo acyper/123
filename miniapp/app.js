@@ -1,4 +1,4 @@
-const UI_VERSION = "16";
+const UI_VERSION = "17";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -123,6 +123,7 @@ function showScreen(name) {
     if (current) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
+  if(next!==previous) haptic("selection");
   if(next!==previous && !reducedMotion.matches){
     const target=$("#screen-"+name);
     target.getAnimations().forEach(a=>a.cancel());
@@ -153,11 +154,14 @@ function mergeQuotes(batch){
 try{mergeQuotes(JSON.parse(preference("quotes","{}")));}catch{}
 
 async function updatePrices() {
-  if (fetchingPrices || document.hidden) return;
+  if (fetchingPrices || document.hidden) return false;
   fetchingPrices=true;
   try {
-    mergeQuotes(await request("/api/prices"));
+    const batch = await request("/api/prices");
+    mergeQuotes(batch);
+    saveMarketSnapshot(batch);
     remember("quotes",JSON.stringify(prices));
+    return true;
   } catch {
     // A partial response or timeout must not erase recent quotes.
   } finally {
@@ -320,6 +324,7 @@ function refreshPreviews(){
         path.setAttribute("d", entry.graph.line);
         target.dataset.direction=entry.graph.direction;
         target.append(path);
+        showAssetChange(target,code);
       }
       continue;
     }
@@ -329,6 +334,7 @@ function refreshPreviews(){
     request("/api/chart/"+code+"/1",undefined,{retry:false})
       .then(({points})=>{
         previews.set(code,{graph:pricePath(points),expires:Date.now()+300000});
+        recordChartDay(code,points);
         if(!quote(code) && points.length){
           const [time,price]=points.at(-1);
           mergeQuotes({[code]:{time,price,source:"Kraken"}});
@@ -394,6 +400,7 @@ function drawBalances() {
     const right = usdValue(b,values[b]) ?? -1n;
     return left === right ? a.localeCompare(b) : left < right ? 1 : -1;
   });
+  if (onlyFunded && data) currencies=currencies.filter(code=>Number(values[code])>0);
   currencies = currencies.filter((code) =>
     (code + " " + tokens[code]).toLocaleLowerCase("ru").includes(query));
   if(previewObserver)previewObserver.disconnect();
@@ -401,7 +408,10 @@ function drawBalances() {
   const previousFocus=document.activeElement.closest(".token-row")?.querySelector(".asset-title")?.textContent;
   $("#balances").replaceChildren(...currencies.map((code) => tokenRow(code, values[code])));
   if(previousFocus)$("#balances").children[currencies.indexOf(previousFocus)]?.focus({preventScroll:true});
-  $("#empty-assets").hidden = currencies.length > 0;
+  const empty=$("#empty-assets");
+  empty.hidden = currencies.length > 0 || !data;
+  if (!empty.hidden) emptyState(empty,query?"search":"wallet",query?tr("Токены не найдены."):labelFor("Нет активов с остатком","No assets with a balance"),
+    query?labelFor("Попробуйте другой тикер","Try another ticker"):labelFor("Отключите фильтр, чтобы увидеть все валюты","Turn off the filter to see all currencies"));
   let total = 0n, stale = false;
   const missing = [];
   for (const [code, amount] of Object.entries(values)) {
@@ -417,11 +427,8 @@ function drawBalances() {
     missing.length && !total ? tr("Нет курса") : (missing.length ? "≥ " : "") + dollars(total, denomination.value);
   if (denomination.value !== "USD" && total && quote(denomination.value))
     stale ||= Date.now()/1000 - quote(denomination.value).time > 120;
-  number.textContent = balancesHidden ? "••••" : display;
-  const split=display.match(/^(.*)([.,]\d\d[^\d]*)$/);
-  if(!balancesHidden && split) number.replaceChildren(split[1],el("span",split[2]));
-  number.classList.toggle("compact", number.textContent.length > 9);
-  number.classList.toggle("long", number.textContent.length > 16);
+  paintBalance(number,display,total,!missing.length && !stale);
+  renderDayChange(values);
   const note=$("#price-status");
   note.textContent=balancesHidden?"":missing.length && pricesReady ?
     tr("Без курса · ")+missing.join(", ") : stale ? tr("Последние доступные цены") : "";
@@ -432,6 +439,7 @@ function drawBalances() {
     note.textContent=[available,reserve,stale?tr("Последние доступные цены"):""].filter(Boolean).join(" · ");
   }
   updateCard();
+  $(".transfer-form")?.syncFunds?.();
 }
 
 const converting = new Map();
@@ -453,9 +461,10 @@ function glyph(name){
   return svg;
 }
 
-function historyEntry({date,title,amount,caption,icon,tone="",open}){
+function historyEntry({date,title,amount,caption,icon,tone="",open,meta}){
   const row=el("li",undefined,"activity");
   row.dataset.time=date.getTime();
+  row.meta=meta;
   const button=action("",open,"activity-open");
   const badge=el("span",undefined,"activity-icon");
   badge.append(glyph(icon));
@@ -473,14 +482,26 @@ function historyEntry({date,title,amount,caption,icon,tone="",open}){
 }
 
 function renderTimeline(target,items,progress){
+  const source=items;
+  items=items.filter(matchesHistory);
   items.sort((a,b)=>Number(b.dataset.time)-Number(a.dataset.time));
+  refreshHistoryControls(source);
   const groups=[];
   if(progress)groups.push(el("li",progress,"estimate"));
   const today=new Date(), yesterday=new Date();
   yesterday.setDate(today.getDate()-1);
-  let group, last;
+  let group, last,month;
+  const months=new Map();
   for(const item of items){
     const date=new Date(Number(item.dataset.time)), key=date.toDateString();
+    const monthKey=date.getFullYear()+"-"+date.getMonth();
+    if(month!==monthKey){
+      month=monthKey;
+      const section=el("li",undefined,"month-heading");
+      groups.push(section);
+      months.set(month,{section,date,items:[]});
+    }
+    months.get(month).items.push(item);
     if(key!==last){
       const label=key===today.toDateString()?labelFor("Сегодня","Today"):
         key===yesterday.toDateString()?labelFor("Вчера","Yesterday"):
@@ -493,8 +514,14 @@ function renderTimeline(target,items,progress){
     }
     group.append(item);
   }
+  for(const bucket of months.values())monthSummary(bucket);
+  const expanded=new Set([...target.querySelectorAll(".month-heading details[open]")].map(node=>node.dataset.month));
   target.replaceChildren(...groups);
-  $("#empty-history").hidden=groups.length>0 || (!productionUI && !data);
+  for(const node of target.querySelectorAll(".month-heading details"))node.open=expanded.has(node.dataset.month);
+  const empty=$("#empty-history");
+  empty.hidden=groups.length>0 || !data;
+  if(!empty.hidden)emptyState(empty,"history",source.length?labelFor("Нет совпадений","No matches"):labelFor("Операций пока нет","No activity yet"),
+    source.length?labelFor("Измените или сбросьте фильтры","Change or clear the filters"):labelFor("Здесь появятся операции и заявки","Transactions and requests will appear here"));
 }
 
 function receiptLine(box,label,value){
@@ -511,6 +538,8 @@ function reviewDetail(r,date,title){
     [r.kind==="sbp"?labelFor("Банк","Bank"):r.kind==="card"?labelFor("Регион","Region"):tr("Получатель"),r.destination],
     [labelFor("Дата и время","Date and time"),date.toLocaleString(locale)]];
   for(const [label,value] of fields)receiptLine(box,label,value);
+  if(r.phone)receiptLine(box,labelFor("Телефон","Phone"),r.phone);
+  finishReceipt(box,title,r.id,labelFor("Номер заявки","Request ID"));
   showSheet(labelFor("Заявка №","Request #")+r.id,[box]);
 }
 
@@ -526,21 +555,33 @@ function drawHistory() {
       icon:op.swap?"swap":op.reversal?"history":out?"out":"in",
       tone:op.reversed?"muted":op.swap?"swap":out?"out":"in",
       amount:(balancesHidden?"•••":(out?"−":"+")+formatAmount(op.amount))+" "+op.currency,
+      meta:{kind:op.swap?"swap":op.reversal?"reverse":op.direction,status:op.reversed?"cancelled":"done",
+        currency:op.currency,amount:op.amount,received:op.received,target:op.target,
+        direction:op.reversed||op.reversal?null:op.direction},
       open:()=>transactionDetail(op)});
   });
   for(const r of data?.reviews||[]){
-    const date=new Date(r.created.replace(" ","T")+"Z");
+    const date=reviewTime(r.created);
     const title={external:labelFor("Внешний перевод","External transfer"),card:labelFor("На карту","To card"),
       sbp:labelFor("Вывод по СБП","SBP withdrawal"),stars:"Telegram Stars"}[r.kind]||tr("Вывод");
     items.push(historyEntry({date,title,icon:r.kind==="stars"?"star":r.kind==="card"?"card":"withdraw",
       tone:"request",caption:reviewStage(r.state),open:()=>reviewDetail(r,date,title),
+      meta:{kind:"review",status:["new","processing","reviewed","rejected"][r.state],currency:r.kind==="stars"?"Stars":r.currency,amount:r.amount},
       amount:(balancesHidden?"•••":formatAmount(r.amount))+" "+(r.kind==="stars"?"Stars":r.currency)}));
   }
   for(const attempt of data?.attempts||[]){
     items.push(historyEntry({date:new Date(attempt.created),title:labelFor("Внешний перевод","External transfer"),
       amount:(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency,
       caption:el("small",labelFor("Не отправлен","Not sent")),tone:"muted",icon:"out",
-      open:()=>showSheet(labelFor("Не отправлен","Not sent"),[el("p",attempt.masked),el("small",new Date(attempt.created).toLocaleString(locale))])}));
+      meta:{kind:"out",status:"failed",amount:attempt.amount,currency:attempt.currency},
+      open:()=>{
+        const box=el("div",undefined,"receipt review-receipt");
+        box.append(el("strong",(balancesHidden?"•••":formatAmount(attempt.amount))+" "+attempt.currency));
+        receiptLine(box,tr("Получатель"),attempt.masked);
+        receiptLine(box,labelFor("Дата и время","Date and time"),new Date(attempt.created).toLocaleString(locale));
+        finishReceipt(box,labelFor("Не отправлен","Not sent"),attempt.id);
+        showSheet(labelFor("Не отправлен","Not sent"),[box]);
+      }}));
   }
   renderTimeline($("#history"),items,converting.get(active?.address));
 }
@@ -555,6 +596,7 @@ async function loadOverview(background = false) {
   const version = ++overviewVersion;
   if (!keepVisible) {
     data = undefined;
+    $("#dashboard").classList.add("loading-wallet");
     drawBalances();
     drawHistory();
     for (const selector of ["#overview-status", "#history-status"]) announce($(selector), tr("Загружаем данные…"));
@@ -563,17 +605,21 @@ async function loadOverview(background = false) {
     const next = await request("/api/wallets/" + encodeURIComponent(active.address) + "/overview");
     if (version !== overviewVersion) return;
     data = next;
+    $("#dashboard").classList.remove("loading-wallet");
     drawBalances();
     drawHistory();
     for (const selector of ["#overview-status", "#history-status"]) announce($(selector), "");
+    return true;
   } catch (error) {
     if (version !== overviewVersion) return;
+    $("#dashboard").classList.remove("loading-wallet");
     const message = keepVisible ? tr("Не удалось обновить остатки. Показаны предыдущие данные.") : error.message;
     for (const selector of ["#overview-status", "#history-status"]) recovery($(selector), message, loadOverview);
   }
 }
 
 function openWallet(wallet) {
+  if(active?.address!==wallet.address)historyOptions={};
   active = wallet;
   welcome.hidden = true;
   remember("walletIndex",String(wallets.findIndex(w => w.address === wallet.address)));
@@ -589,6 +635,7 @@ function openWallet(wallet) {
 }
 
 function showSheet(title, content) {
+  $(".wallet-toast")?.remove();
   const heading=$("#sheet-title");
   heading.textContent=title;
   if (title===tr("Админ-панель") && !$("#admin").hidden) {
@@ -653,13 +700,6 @@ function toggleBalances() {
   drawHistory();
 }
 
-function confirmCopy(node, text) {
-  node.textContent = text;
-  const check = el("span", "", "copy-check");
-  check.setAttribute("aria-hidden", "true");
-  node.prepend(check);
-}
-
 function receive() {
   if(productionUI)return showSheet(tr("Получить"),[el("p",labelFor("Адрес для пополнения недоступен.","Deposit address unavailable."),"muted"),action(tr("Поддержка"),()=>support())]);
   const name = el("p", "@" + active.username, "muted");
@@ -669,7 +709,7 @@ function receive() {
   buttons.append(action(tr("Скопировать адрес"), async () => {
     try {
       await navigator.clipboard.writeText(address.textContent);
-      confirmCopy(messages, tr("Адрес скопирован."));
+      toast(tr("Адрес скопирован."));
     } catch {
       const selection = window.getSelection();
       if (selection) {
@@ -722,6 +762,7 @@ function reviewSaved(r){
   const content=[el("p",labelFor("Заявка принята","Request received")),summary,history];
   if(supportUrl)content.push(action(labelFor("Поддержка","Support"),()=>support(),"request-support"));
   showSheet(labelFor("Заявка №","Request #")+r.id,content);
+  haptic("success");
 }
 
 function externalRequest(fields){
@@ -819,16 +860,19 @@ function transferForm(recipient = "", draft) {
   form.elements.amount.pattern="[0-9]+([.,][0-9]{1,2})?";
   const picker = form.querySelector(".transfer-currency");
   function choose(code) {
+    if (form.elements.currency.value && form.elements.currency.value!==code) haptic("selection");
     form.elements.currency.value = code;
     picker.replaceChildren(assetLogo(code),el("strong",code),el("span",tokens[code]),el("i",undefined,"icon i-chevron-down"));
     picker.setAttribute("aria-label",tr("Валюта")+", "+code+", "+tokens[code]);
+    form.syncFunds?.();
   }
   choose(draft?.currency || Object.keys(tokens)[0]);
   picker.onclick = () => openTransferCurrencies(form.elements.currency.value,choose);
   if (draft) form.elements.amount.value = draft.amount;
+  setupSendTools(form);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if(productionUI)return;
+    if(productionUI || !form.syncFunds())return;
     const status = form.querySelector(".notice");
     if (button.disabled) return;
     button.disabled = true;
@@ -869,6 +913,7 @@ function transferForm(recipient = "", draft) {
       form.hidden=false;
       form.removeAttribute("aria-busy");
       button.disabled = false;
+      form.syncFunds();
     }
   });
   if(productionUI){
@@ -895,8 +940,8 @@ function showConfirmation(draft, preview) {
         ...draft, recipient: preview.address, request_id: requestId,
       });
       if (sheet.open && actions.isConnected) sheet.close();
-      announce(notice, tr("Перевод выполнен."));
-      loadOverview();
+      toast(tr("Перевод выполнен."));
+      loadOverview(true);
     } catch (error) {
       announce(status, error.message, true);
     } finally {
@@ -1189,7 +1234,7 @@ function updateCard() {
   if (!cardDialog.open) return;
   $("#card-name").textContent = productionUI ? active.label : "@" + active.username;
   $("#card-address").textContent = productionUI ? "" : shortAddress(active.address);
-  $("#card-total").textContent = $("#total").textContent;
+  $("#card-total").textContent = $("#total").getAttribute("aria-label") || $("#total").textContent;
   $("#card-total").classList.toggle("compact", $("#total").classList.contains("compact"));
   $("#card-total").classList.toggle("long", $("#total").classList.contains("long"));
   $("#card-note").textContent = [tr(adminView ? "Баланс · Админ" : "Баланс"),$("#price-status").textContent].filter(Boolean).join(" · ");
@@ -1216,7 +1261,7 @@ $("#card-copy").onclick = async () => {
   const address = active.address;
   try {
     await navigator.clipboard.writeText(address);
-    confirmCopy($("#card-status"), tr("Адрес скопирован"));
+    toast(tr("Адрес скопирован"));
   } catch {
     $("#card-status").textContent = address;
   }
@@ -1283,6 +1328,8 @@ async function start() {
       return;
     }
     $("#change-pin").hidden = mode.demo;
+    $("#lock-setting").hidden = mode.demo;
+    armWalletLock();
     updatePrices();
     supportUrl = mode.support_url || "";
     wallets = await request("/api/wallets");
@@ -1308,6 +1355,7 @@ function refreshWallet() {
 setInterval(refreshWallet, 30000);
 document.addEventListener("visibilitychange", refreshWallet);
 setupPreferences();
+setupExperience();
 start();
 
 
@@ -1349,11 +1397,12 @@ function marketSheet(code, amount, icon) {
     plot.width=w*ratio; plot.height=h*ratio; c.scale(ratio,ratio);
     const values=points.map(p=>Number(p[1])), lo=Math.min(...values), span=Math.max(...values)-lo;
     const x=k=>7+(w-14)*k/n, y=k=>span?h-10-(h-20)*(values[k]-lo)/span:h/2;
-    c.strokeStyle="#304156"; c.setLineDash([3,5]);
+    const light=document.documentElement.classList.contains("light");
+    c.strokeStyle=light?"#bccde3":"#304156"; c.setLineDash([3,5]);
     for(const a of [10,h/2,h-10]) { c.beginPath(); c.moveTo(0,a); c.lineTo(w,a); c.stroke(); }
     c.setLineDash([]); c.beginPath();
     values.forEach((v,k)=>c.lineTo(x(k),y(k)));
-    c.strokeStyle="#77d6ff"; c.lineWidth=1.8; c.lineJoin="round"; c.stroke();
+    c.strokeStyle=light?"#1066b7":"#77d6ff"; c.lineWidth=1.8; c.lineJoin="round"; c.stroke();
     c.lineTo(x(n),h); c.lineTo(x(0),h);
     const fill=c.createLinearGradient(0,0,0,h);
     fill.addColorStop(0,"#40beff63"); fill.addColorStop(1,"#40beff00");

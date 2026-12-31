@@ -787,3 +787,286 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   .transfer-currency:hover {border-color:#507497}
 }
 .sheet .currency-option:active,.sheet .transfer-currency:active {background:#23435f;transform:none}
+
+
+/* Wallet interactions */
+.relocking body {visibility:hidden}
+html:has(#dashboard:not([hidden])) {overscroll-behavior-y:contain}
+.pull-indicator,.wallet-toast {
+  position:fixed;left:50%;transform:translateX(-50%);z-index:20;
+  width:max-content;max-width:90%;display:flex;align-items:center;gap:10px;
+  padding:12px 17px;border-radius:22px;border:1px solid #90c8ff36;
+  color:#e7f6ff;background:#17283df7;font:570 13px/1.35 Inter,sans-serif;
+  pointer-events:none;box-shadow:0 6px 24px #02060e4d
+}
+.pull-indicator {top:calc(10px + env(safe-area-inset-top));display:none}
+.pull-indicator.visible {display:flex}
+.pull-indicator::before {content:"↓";color:#92dfff}
+.pull-indicator.busy::before {content:"↻"}
+.wallet-toast {bottom:calc(90px + env(safe-area-inset-bottom))}
+dialog .wallet-toast {position:absolute;bottom:16px}
+.wallet-toast::before {content:"✓";color:#67e7bc;font-size:16px}
+.wallet-toast.failed::before {content:"!";color:#ffaaa0}
+.bottom-nav::before {
+  content:"";left:7px;top:6px;bottom:calc(6px + env(safe-area-inset-bottom));height:auto;
+  width:calc((100% - 14px)/4);border-radius:16px;
+  background:linear-gradient(135deg,#203e5d,#172e49);box-shadow:inset 0 0 0 1px #83cbff26;filter:none
+}
+.bottom-nav button[aria-current=page] {background:none;box-shadow:none}
+#market-day {
+  font-size:11.5px;line-height:1.55;font-weight:600;letter-spacing:0;
+  display:table;margin:2px 0 0;background:#051b32aa;color:#87f0d2;
+  padding:3px 9px;border-radius:9px;font-variant-numeric:tabular-nums
+}
+#market-day.loss {color:#ffbbc0}
+.balance-card:has(#market-day:not([hidden])) .wallet-picker {margin-top:11px}
+#positive-only[aria-pressed=true] {border-color:#549fd577;background:#24537c;color:#b7e5ff}
+.empty-state {display:grid;justify-items:center;gap:7px;padding:28px 16px;text-align:center;border-radius:20px}
+.empty-state svg {width:52px;height:52px;padding:13px;border-radius:18px;color:var(--blue);background:#47aaff15;margin-bottom:6px}
+.empty-state strong {font-size:16px;color:#e8f4ff;letter-spacing:-.02em}
+.empty-state small {font-size:13px;color:var(--muted);line-height:1.5}
+.loading-wallet :is(#balances,#history,#operations,#overview-status,#history-status,.asset-head,#empty-assets) {display:none}
+.loading-wallet :is(.assets,#screen-history)::after {
+  content:"";display:block;width:100%;height:288px;border-radius:18px;
+  background:linear-gradient(100deg,transparent 35%,#9fb5df12 50%,transparent 65%) 100% 0/250% 100%,
+    radial-gradient(circle at 30px 36px,#799acb29 18px,transparent 19px) 0 0/100% 72px,
+    linear-gradient(#799acb2b 12px,transparent 12px 21px,#799acb18 21px 31px,transparent 31px) 60px 21px/27% 72px repeat-y,
+    linear-gradient(#799acb29 13px,transparent 13px 22px,#799acb12 22px 31px,transparent 31px) right 16px top 21px/22% 72px repeat-y,
+    var(--surface)
+}
+.loading-wallet #total span {visibility:hidden}
+.loading-wallet #total {color:transparent;text-shadow:none;background:#abcfff24;width:55%;border-radius:13px}
+@media(prefers-reduced-motion:no-preference) {
+  .loading-wallet :is(.assets,#screen-history)::after {animation:loading-bars 1.4s linear infinite}
+  .wallet-toast,.pull-indicator.visible {animation:tip-in .2s ease-out}
+  .pull-indicator.busy::before {animation:transfer-spin .9s linear infinite}
+}
+@keyframes loading-bars {to {background-position:-80% 0,0 0,60px 21px,right 16px top 21px,0 0}}
+@keyframes tip-in {from {opacity:0;transform:translate(-50%,8px)}}
+.input-tools {position:relative}
+.input-tools .inline-tool {
+  position:absolute;bottom:4px;right:4px;min-width:40px;height:36px;padding:0 10px;
+  border-radius:10px;background:#67baff16;color:var(--blue);border:none;font-size:13px;font-weight:630
+}
+.inline-tool svg {width:19px;height:19px;vertical-align:middle}
+.input-tools input {padding-right:76px}
+.input-tools input[name=recipient] {padding-right:53px}
+.available-funds {font-size:12px;color:var(--blue);font-variant-numeric:tabular-nums}
+.available-funds.invalid {color:var(--danger)}
+.sheet input[aria-invalid=true] {border-color:var(--danger)}
+
+/* History */
+#history-tools,.review-filters,.theme-choices {display:flex;align-items:center;gap:5px}
+.filter-chip,.review-filters button,.theme-choices button {
+  flex:auto;min-width:0;padding:0 10px;min-height:37px;border:1px solid #8cc4ff16;
+  border-radius:13px;background:#162337;color:#b5c6db;font-size:12px;font-weight:590
+}
+.filter-chip[aria-pressed=true],.review-filters button[aria-pressed=true],.theme-choices button[aria-pressed=true] {
+  background:#214467;color:#afe3ff;border-color:#76c2ff42
+}
+.filter-more {display:flex;align-items:center;justify-content:center;gap:3px;flex:none}
+.filter-more svg {width:18px;height:18px}
+.history-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+.history-fields label:nth-child(3),.history-fields .notice {grid-column:1/-1}
+.history-fields :is(input,select) {min-width:0;display:block}
+.sheet .history-fields input[type=date] {font-size:13px;padding:6px;appearance:none}
+#empty-history {margin-top:18px}
+.history-list li.month-heading {display:block;border:0;padding:18px 0 6px}
+.month-heading details {padding:0 3px}
+.month-heading summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;padding:4px 0}
+.month-heading summary::-webkit-details-marker {display:none}
+.month-heading summary strong {font-size:17px;font-weight:670;text-transform:capitalize;letter-spacing:-.035em;color:inherit}
+.month-heading summary small {color:var(--blue);font-weight:550}
+.month-heading summary small::after {content:" ⌄"}
+.month-heading details[open] summary small::after {content:" ⌃"}
+.month-heading details>small {display:block;color:var(--muted);margin:7px 0}
+.month-heading details>div {display:grid;grid-template-columns:52px 1fr 1fr;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:12px}
+.month-heading details span {text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.month-heading details span:first-of-type {color:var(--green)}
+.month-heading+.activity-day h3 {margin-top:9px}
+.sheet .wallet-receipt {
+  gap:0;padding:18px;border:var(--edge);background:var(--panel);border-radius:20px;
+  box-shadow:inset 0 1px #ffffff08;font-variant-numeric:tabular-nums
+}
+.wallet-receipt header {display:flex;align-items:center;gap:7px;font-size:15px;margin-bottom:19px}
+.wallet-receipt header svg {width:25px;height:25px}
+.wallet-receipt header b {font-weight:710;letter-spacing:-.04em}
+.wallet-receipt header small {margin:0 0 0 auto;color:var(--muted)}
+.wallet-receipt>strong {font-size:clamp(23px,7vw,32px);text-align:center;line-height:1.28;margin-bottom:15px}
+.wallet-receipt>strong[data-direction=out] {color:inherit}
+.wallet-receipt>p,.wallet-receipt>.review-stage {text-align:center;justify-self:center;margin-bottom:15px}
+.wallet-receipt>div,.copy-field {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;
+  padding:13px 0;border:0;border-top:1px solid var(--line);font-size:13px;text-align:left;background:none;color:inherit
+}
+.copy-field {width:100%;min-width:0}
+.copy-field b,.wallet-receipt>div b {margin-left:auto;text-align:right;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.copy-field small,.wallet-receipt>div small {font-size:12px;font-weight:450;color:var(--muted);margin:0;max-width:41%}
+.copy-field svg {color:var(--blue);width:17px;height:17px;flex:none}
+.wallet-receipt footer {border-top:1px dashed #91aaca55;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);padding-top:16px}
+.wallet-receipt footer span {margin-left:auto}
+.wallet-receipt header small {font-size:11px;text-align:right}
+.wallet-receipt header svg {flex:none}
+.wallet-receipt>strong+strong {font-size:18px;color:var(--green)}
+/* Administration */
+.admin-account mark {color:#caf2ff;background:#22659c;border-radius:4px}
+.request-count {display:inline-block;padding:1px 5px;background:#8dd3ff;color:#092443;border-radius:8px;font-size:11px;margin-left:4px}
+.review-filters {flex-wrap:wrap}
+.review-filters .admin-tab {padding:0 8px;min-height:32px;font-size:11.5px;flex:auto;border-radius:10px}
+.review-filters.methods .admin-tab:not([aria-pressed=true]) {background:transparent}
+.review-times {display:grid;gap:6px;padding:10px;background:var(--surface);border-radius:12px;font-size:12px}
+.review-times small {display:block;color:var(--muted);margin-top:3px}
+.admin-reviews details .copy-field {margin:0;padding-block:9px}
+.admin-tabs>.admin-tab {padding-inline:1px}
+@media(max-width:365px) {
+  #history-tools {gap:4px}
+  .filter-chip {padding:0 6px;font-size:11px}
+  .sheet .wallet-receipt {padding:13px}
+  .admin-tabs .admin-tab {font-size:11px}
+  .tools {gap:5px}
+}
+
+
+
+/* Appearance */
+.theme-choices {background:var(--ink);border-radius:16px;padding:4px}
+.theme-choices button {border:none;background:none;min-height:40px}
+[data-card=Ocean] {--tint:transparent;--sample:#389aff}
+[data-card=Graphite] {--tint:#475062;--sample:#8e9bb0}
+[data-card=Arctic] {--tint:#36badd;--sample:#73e5ff}
+[data-card=Emerald] {--tint:#029877;--sample:#36d4a3}
+[data-card=Amethyst] {--tint:#813fe2;--sample:#aa79ff}
+.card-sample {
+  display:flex;gap:8px;align-items:center;color:#fff;min-height:130px;padding:20px;
+  background:#102447 url('/ribbon.svg') center/100% 100% no-repeat;
+  border-radius:20px;font-size:19px;letter-spacing:-.05em;box-shadow:inset 0 1px 1px #ffffff42
+}
+.card-sample span {font-size:13px;font-weight:600;letter-spacing:0;margin-left:auto}
+.card-sample svg {width:31px;height:31px}
+body[data-card]:not([data-card=Ocean]) :is(.balance-card,.wallet-face,.card-sample) {
+  background-image:linear-gradient(115deg,#051329ad,transparent),linear-gradient(var(--tint),var(--tint)),url('/ribbon.svg');
+  background-blend-mode:normal,color,normal;background-size:100% 100%
+}
+.palette {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.swatch {display:grid;justify-items:center;gap:8px;padding:8px 0;border:none;border-radius:12px;background:none;color:var(--muted);font-size:clamp(10px,2.85vw,12px)}
+.swatch::before {content:"";width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#ffffff33,#07193855),var(--sample);box-shadow:inset 0 1px 1px #fff5}
+.swatch[aria-pressed=true] {color:var(--blue)}
+.swatch[aria-pressed=true]::before {outline:2px solid var(--blue);outline-offset:3px}
+#lock-setting small {white-space:nowrap}
+#appearance-setting small {overflow-wrap:anywhere}
+
+/* Light surfaces keep the coloured balance card and brand artwork. */
+:root.light {
+  color-scheme:light;--surface:#fff;--surface-raised:#edf3fb;--ink:#eff4fb;--line:#dce6f1;
+  --muted:#516782;--blue:#1664ad;--green:#087856;--danger:#b52f45;--panel:linear-gradient(145deg,#fff,#f8fbff);
+  --edge:1px solid #d5e0ed;--lift:0 6px 21px -12px #43628433;color:#14263f
+}
+.light .shell {background:linear-gradient(165deg,#e1efff,transparent 380px),var(--ink)}
+.light .sheet,.light #new-wallet {color:#14263f;background:var(--panel);box-shadow:0 10px 38px #12375d25}
+.light .sheet::backdrop {background:#0d234950}
+.light .masthead .brand h1,.light #lang-chip,.light .quick-actions button,.light .empty-state strong,
+.light .activity-copy b,.light .activity-value strong,.light .currency-option,.light .transfer-currency,
+.light .setting,.light .admin-row,.light .admin-amounts,.light .receipt strong,.light .admin-summary summary,
+.light #payouts .payout,.light .rate-row,.light .wallet-choice,.light .fee-net,.light .quotes strong,
+.light .sheet .journal-row,.light .sheet .journal-row strong {color:#132740}
+.light .masthead .brand h1 span,.light .asset-label,.light .market-trend,.light .asset-head,
+.light .activity-copy time,.light .activity-day h3,.light .activity-value small,.light .admin-row small,
+.light .review-context,.light #payouts .payout small,.light .admin-reviews summary small,
+.light .transfer-currency span:not(.fiat-uah),.light .currency-option span:not(.fiat-uah),
+.light .sheet .muted,.light .fee-values p,.light .setting small,.light .admin-tab {color:#506783}
+.light .balance-card,.light .wallet-face,.light .balance-card button,.light .wallet-face strong,.light .wallet-face span,
+.light .unlock-intro,.light #welcome,.light .card-sample {color:#fff}
+.light .bottom-nav {background:#fffffff5;box-shadow:0 -6px 24px #1231510e}
+.light .bottom-nav::before,.light .bottom-nav button:not([aria-current]):hover {background:#e2f0ff;box-shadow:none}
+.light .bottom-nav button {color:#59708a}
+.light .bottom-nav button[aria-current=page],.light .setting .wallet-glyph,.light .sheet #sheet-title .ui-version,
+.light .activity-value .stage-1,.light .admin-copy,.light .admin-back,.light .sheet-head .icon-button,
+.light #settings,.light .tools .icon-button,.light .theme-choices button,.light .filter-chip {color:#115d9f}
+.light .sheet .primary,.light .primary {background:linear-gradient(105deg,#1166bd,#1956ae);color:white}
+.light .sheet .secondary,.light .secondary,.light .sheet-head .icon-button,.light #settings,.light .tools .icon-button,
+.light .admin-tabs,.light .review-filters button,.light .filter-chip,.light .pin-keys button.digit,
+.light .sheet .fee-calculator label,.light .sheet code,.light .sheet .bank-list label,.light .admin-copy,
+.light .rate-row,.light .admin-scopes button,.light .sheet .asset-chip,.light .sheet .estimate {
+  background:#e9f1fb;color:#20476e;border-color:#d3e2f3;box-shadow:none
+}
+.light .admin-tabs button[aria-pressed=true],.light button.filter-chip[aria-pressed=true],
+.light .admin-tab[aria-pressed=true],.light .currency-option[aria-current],.light .theme-choices button[aria-pressed=true],
+.light .tools .icon-button:is([aria-pressed=true],[aria-expanded=true]),.light .sheet .wallet-choice[aria-current] {
+  background:#cfe6ff;color:#0b559e;border-color:#98c9f8
+}
+.light .sheet input:not([type=radio]),.light .sheet select,.light .transfer-currency,.light #token-search {
+  background:#f3f7fd;color:#142942;border-color:#cddced;box-shadow:none
+}
+.light .sheet .fee-calculator input,.light .sheet .fx-panel input,.light .sheet .asset-chip select {background:transparent}
+.light .sheet .fx-panel label,.light .sheet .fx-panel>div:not(.fx-heading) {background:#e8f2ff;color:#152e4e}
+.light .fx-panel label span,.light .fx-panel>div span {color:#175b9d}
+.light .sheet .estimate+.estimate,.light [data-tone=in] strong,.light .receipt [data-direction=in],
+.light .activity-value .swap-done,.light .activity-value .stage-2 {color:var(--green)}
+.light .activity-value .stage-0 {color:#915500}
+.light .activity-value .stage-3,.light .admin-restrict,.light .admin-row.blocked strong {color:var(--danger)}
+.light .activity-icon {background:#e5effb;color:#1262ac}
+.light [data-tone=in] .activity-icon {background:#dcf7ee;color:var(--green)}
+.light .activity+.activity::before,.light .token-row+.token-row::before,.light .setting+.setting::before {background:var(--line)}
+.light :is(.setting,.token-row[role=button],.activity-open,.currency-option):is(:active,:focus-visible) {background:#dceeff}
+@media (hover:hover) {
+  .light :is(.setting,.token-row[role=button],.activity-open,.currency-option):hover:not(:active,:focus-visible) {background:#eaf4ff}
+}
+.light #pin-panel .pin-lock {background:#d9ecff;color:#175ca4}
+.light #pin-panel .pin-lock svg,.light #pin-panel .erase svg,.light #pin-panel .muted,.light .pin-status {color:#425e7e}
+.light .pin-status.invalid {color:var(--danger)}
+.light .pin-dots i {background:#c9d8e9;border-color:#93abc6}
+.light .pin-dots i.filled {background:#1268b6;border-color:#1268b6}
+.light #pin-panel .pin-keys button:active {background:#b4d7fb;color:#143053}
+.light .pin-keys button.digit {border-color:#d1dfed;background:white}
+.light .admin-account {border-color:var(--line)}
+.light .admin-account mark {color:#13365c;background:#cbe5ff}
+.light #card-dialog,.light #card-dialog button.secondary {color:#fff}
+.light #card-dialog button.secondary {background:#244366}
+
+
+
+.token-row .asset-change {grid-area:1/2;align-self:end;text-align:center;font-size:10px;font-weight:600;white-space:nowrap;letter-spacing:-.03em;color:var(--green)}
+.token-row .asset-change.loss {color:var(--danger)}
+.token-row:has(.asset-change) svg[data-asset] {height:21px;margin-bottom:16px}
+.token-row:has(.asset-amount.stacked) .asset-change {justify-self:end}
+@media(max-width:375px) {
+  .token-row.long-price .asset-change {display:none}
+  .token-row.long-price:has(.asset-change) svg[data-asset] {height:26px;margin:0}
+}
+.review-filters {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.review-filters .admin-tab {grid-column:span 2}
+.review-filters .admin-tab:nth-child(n+4) {grid-column:span 3}
+.review-filters.methods {display:flex;flex-wrap:nowrap}
+.review-filters.methods .admin-tab {padding-inline:3px;font-size:11px}
+.review-filters.methods button:first-child {max-width:52px}
+@media(max-width:360px) {
+  .review-filters.methods .admin-tab {font-size:10px}
+  .review-filters.methods button:first-child {max-width:46px}
+  .review-filters .admin-tab {padding-inline:3px}
+}
+#sheet-content .admin-reviews details .copy-field {padding:9px 0}
+.light .tools #positive-only[aria-pressed=true] {background:#cae3ff;color:#115d9f}
+
+
+
+.light .quotes section,.light .quotes footer,.light .quotes>div:last-of-type {background:#e8f1fc;border:1px solid #d5e5f6}
+.light .quotes .period[aria-pressed=true] {background:white;color:var(--blue)}
+.light .quotes .down,.light .stage-3 {color:var(--danger)}
+.light .stage-0 {color:#824505}
+.light .stage-1,.light .transfer-loading {color:var(--blue)}
+.light .stage-2 {color:var(--green)}
+.light .sheet-list output.estimate+output.estimate {background:#e2f6f1;color:#076447;border-color:#bcdfd5}
+.light .sheet .bank-list label:has(:checked) {background:#c9e6ff}
+.light #new-wallet .private-title,.light #new-wallet .handle-field,.light #new-wallet .emoji-option {background:#ebf3ff;border-color:#cddced;color:#14375a}
+.light #new-wallet .emoji-option[aria-pressed=true] {background:#c3e3ff;border-color:#247dca}
+.light #new-wallet input,.light #new-wallet #wallet-label,.light .creation-meta {color:#1e426d}
+.light .token-row svg[data-direction="1"] {stroke:#0b926f}
+.light .token-row svg[data-direction="-1"] {stroke:#cb3e59}
+.light .pin-keys button:not(.digit) {color:var(--blue)}
+.light .sheet .admin-tab[aria-pressed=true] {color:#104779}
+.light .sheet .transfer-recap strong,.light .fee-value {color:#104779}
+.light .sheet .sheet-list a:not(.draft) {color:#065bad}
+.pulling .shell>.masthead,.pulling .shell>main {transform:translateY(56px)}
+@media(prefers-reduced-motion:no-preference) {
+  .shell>.masthead,.shell>main {transition:transform .19s ease-out}
+}

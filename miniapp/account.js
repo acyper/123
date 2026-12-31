@@ -76,14 +76,22 @@ function productionDashboard(mode) {
     const amount=(balancesHidden?"•••":display(row.amount))+" "+row.currency;
     const state=states.get(row.status)||"Статус не определён";
     const open=()=>{
-      const content=[el("strong",amount),el("p",state),el("small",fmtTime.format(date))];
+      const box=el("div",undefined,"receipt review-receipt");
+      box.append(el("strong",amount),el("p",state));
+      receiptLine(box,labelFor("Дата и время","Date and time"),date.toLocaleString(locale));
+      if(row.recipient)receiptLine(box,tr("Получатель"),row.recipient);
+      finishReceipt(box,title,row.id??row.transaction_id??row.withdrawal_id);
+      const content=[box];
       if(row.withdrawal_id)content.push(action("Проверить статус",()=>{
         sheet.close();
         refreshStatus(row.withdrawal_id);
       }));
       showSheet(title,content);
     };
+    const direction=row.type==="deposit"?"in":row.type==="withdrawal"?"out":row.direction;
     return historyEntry({date,title,amount,caption:el("small",state),open,
+      meta:{kind:row.type==="withdrawal"?"review":direction||"transfer",currency:row.currency,amount:row.amount,
+        status:row.status,direction:["confirmed","paid"].includes(row.status)?direction:null},
       icon:row.type==="deposit"?"in":row.type==="withdrawal"?"withdraw":"out"});
   }
 
@@ -119,12 +127,13 @@ function productionDashboard(mode) {
 
   function renderHistory(){
     renderTimeline(node("operations"),(account?.items || []).map(transaction));
-    node("empty-history").hidden=!account || account.items.length>0;
+
   }
 
   async function refresh() {
     if (loading || busy) return;
     loading=true;
+    if(!account)node("dashboard").classList.add("loading-wallet");
     validate();
     let errorText="";
     try {
@@ -134,7 +143,7 @@ function productionDashboard(mode) {
       account=null;
       data=undefined;
       errorText=[401,403].includes(error.status)?error.message:unavailable;
-    } finally {loading=false;}
+    } finally {loading=false;node("dashboard").classList.remove("loading-wallet");}
     node("diagnostics").textContent=mode.admin && account?.diagnostics ?
       "Админ · Загрузка баланса и истории за "+account.diagnostics.overview_ms+" мс" : "";
     for (const id of ["overview-status","history-status"]) {
@@ -144,6 +153,7 @@ function productionDashboard(mode) {
     drawBalances();
     renderHistory();
     validate();
+    return !!account;
   }
 
   form.oninput=validate;
