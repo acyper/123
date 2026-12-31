@@ -37,11 +37,14 @@ button {letter-spacing:inherit}
 .brand {order:-2;margin-right:0}
 .masthead .brand {margin-right:0}
 #lang-chip {margin-left:auto;color:#b1c2d7;border:0;background:none;padding:0 6px;min-height:40px}
-#settings,.tools .icon-button,.sheet-head .icon-button {
+:is(#settings,#wallet-refresh),.tools .icon-button,.sheet-head .icon-button {
   background:#151e2b;color:#d4deed;border:0;border-radius:50%;
 }
-#settings {width:37px;height:37px}
-#settings .icon {--icon-size:20px}
+:is(#settings,#wallet-refresh) {width:37px;height:37px;flex:none}
+.shell:not(:has(#dashboard:not([hidden]) #screen-wallet:not([hidden]))) #wallet-refresh {display:none}
+#wallet-refresh .wallet-glyph {width:20px;height:20px}
+#wallet-refresh[aria-busy] {opacity:.72;cursor:progress}
+:is(#settings,#wallet-refresh) .icon {--icon-size:20px}
 @media(min-width:650px){
   body {background:radial-gradient(ellipse at top,#111d30,transparent 58vh),#060910}
   .shell {box-shadow:0 0 0 1px #ffffff08,0 12px 84px #0005}
@@ -541,7 +544,7 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;animation:none;mask:none;transform:none;
   background:linear-gradient(124deg,#cdeaff12 0%,transparent 42%),radial-gradient(ellipse at 86% 0,#c2faff19,transparent 53%);
 }
-#settings,.tools .icon-button,.sheet-head .icon-button {
+:is(#settings,#wallet-refresh),.tools .icon-button,.sheet-head .icon-button {
   background:linear-gradient(160deg,#203047,#111c2c);box-shadow:inset 0 0 0 1px #b2d8ff16,inset 0 1px #dceaff12,0 3px 7px #0003;
 }
 .tools .icon-button:is([aria-expanded=true],[aria-pressed=true]) {background:#143859}
@@ -600,7 +603,7 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
   :is(.token-row[role=button],.activity-open,.setting):hover:not(:active,:focus-visible) {background:#203550}
   #payouts .payout:hover,.sheet .rate-row:hover,.sheet .secondary:hover:enabled {border-color:#507497}
   .bottom-nav button:not([aria-current]):hover {color:#d7edff;background:#17283d;border-radius:16px}
-  .tools .icon-button:hover,#settings:hover,.sheet-head .icon-button:hover {border-color:#6295c7}
+  .tools .icon-button:hover,:is(#settings,#wallet-refresh):hover,.sheet-head .icon-button:hover {border-color:#6295c7}
 }
 .activity-open .activity-icon {display:grid;place-items:center;width:38px;height:38px;border-radius:14px;color:#8dcfff;background:#213b58;box-shadow:inset 0 1px #d0ecff14}
 .activity-open .activity-icon svg {width:20px;height:20px}
@@ -645,7 +648,7 @@ h2,.sheet-head h2,#pin-panel h2 {font-weight:745;letter-spacing:-.035em}
 }
 .shell {background:radial-gradient(ellipse 100% 390px at 85% 0,#173252aa,transparent),var(--ink)}
 .brand h1 span {color:#abd7ff;font-weight:570}
-#settings,.tools .icon-button,.sheet-head .icon-button {
+:is(#settings,#wallet-refresh),.tools .icon-button,.sheet-head .icon-button {
   background:#18273a;border:var(--edge);box-shadow:inset 0 1px #ffffff08;color:#c4def9
 }
 .balance-card,.wallet-face {
@@ -796,10 +799,13 @@ html:has(#dashboard:not([hidden])) {overscroll-behavior-y:contain}
   color:#e7f6ff;background:#17283df7;font:570 13px/1.35 Inter,sans-serif;
   pointer-events:none;box-shadow:0 6px 24px #02060e4d
 }
-.pull-indicator {top:calc(10px + env(safe-area-inset-top));display:none}
+.pull-indicator {
+  top:calc(9px + env(safe-area-inset-top));display:none;justify-content:center;
+  width:40px;height:40px;border-radius:50%;padding:0;
+  background:var(--surface-raised);color:var(--blue);border:var(--edge)
+}
 .pull-indicator.visible {display:flex}
-.pull-indicator::before {content:"↓";color:#92dfff}
-.pull-indicator.busy::before {content:"↻"}
+.pull-indicator .wallet-glyph {width:22px;height:22px;stroke-width:2.1}
 .wallet-toast {bottom:calc(90px + env(safe-area-inset-bottom))}
 dialog .wallet-toast {position:absolute;bottom:16px}
 .wallet-toast::before {content:"✓";color:#67e7bc;font-size:16px}
@@ -836,7 +842,10 @@ dialog .wallet-toast {position:absolute;bottom:16px}
 @media(prefers-reduced-motion:no-preference) {
   .loading-wallet :is(.assets,#screen-history)::after {animation:loading-bars 1.4s linear infinite}
   .wallet-toast,.pull-indicator.visible {animation:tip-in .2s ease-out}
-  .pull-indicator.busy::before {animation:transfer-spin .9s linear infinite}
+  .pull-indicator:not(.busy) .wallet-glyph {transform:rotate(var(--turn,0deg))}
+  .pull-indicator.busy .wallet-glyph,body:not(.pulling) #wallet-refresh[aria-busy] .wallet-glyph {
+    animation:transfer-spin .8s linear infinite
+  }
 }
 @keyframes loading-bars {to {background-position:-80% 0,0 0,60px 21px,right 16px top 21px,0 0}}
 @keyframes tip-in {from {opacity:0;transform:translate(-50%,8px)}}
@@ -978,9 +987,9 @@ body[data-card]:not([data-card=Ocean]) :is(.balance-card,.wallet-face,.card-samp
 .light .bottom-nav button {color:#59708a}
 .light .bottom-nav button[aria-current=page],.light .setting .wallet-glyph,.light .sheet #sheet-title .ui-version,
 .light .activity-value .stage-1,.light .admin-copy,.light .admin-back,.light .sheet-head .icon-button,
-.light #settings,.light .tools .icon-button,.light .theme-choices button,.light .filter-chip {color:#115d9f}
+.light :is(#settings,#wallet-refresh),.light .tools .icon-button,.light .theme-choices button,.light .filter-chip {color:#115d9f}
 .light .sheet .primary,.light .primary {background:linear-gradient(105deg,#1166bd,#1956ae);color:white}
-.light .sheet .secondary,.light .secondary,.light .sheet-head .icon-button,.light #settings,.light .tools .icon-button,
+.light .sheet .secondary,.light .secondary,.light .sheet-head .icon-button,.light :is(#settings,#wallet-refresh),.light .tools .icon-button,
 .light .admin-tabs,.light .review-filters button,.light .filter-chip,.light .pin-keys button.digit,
 .light .sheet .fee-calculator label,.light .sheet code,.light .sheet .bank-list label,.light .admin-copy,
 .light .rate-row,.light .admin-scopes button,.light .sheet .asset-chip,.light .sheet .estimate {
@@ -1111,11 +1120,11 @@ body[data-card]:not([data-card=Ocean]) :is(.balance-card,.wallet-face,.card-samp
   --ink:#06151e;--surface:#0c202a;--surface-raised:#14303a;--line:#22414a;
   --blue:#79edd9;--glow:#36cbbf;--muted:#a2bdc7;--haze:#12434b;--green:#73eab2
 }
-:root[data-theme=sunset] {
-  --ink:#1d1118;--surface:#2a1b24;--surface-raised:#402832;--line:#523343;
-  --blue:#ffca91;--glow:#f79268;--muted:#d0afb0;--haze:#5f2e36;--green:#87e2bc
+:root[data-theme=sky] {
+  --ink:#0c1026;--surface:#151b37;--surface-raised:#232c50;--line:#39416a;
+  --blue:#c9caff;--glow:#8ea7ff;--muted:#afb9da;--haze:#34366a;--green:#84eacb
 }
-:is([data-theme=aurora],[data-theme=sunset]) {
+:is([data-theme=aurora],[data-theme=sky]) {
   --panel:linear-gradient(135deg,var(--surface-raised),var(--surface) 78%);
   --edge:1px solid color-mix(in srgb,var(--blue) 14%,transparent);
   --highlight:linear-gradient(135deg,var(--blue),var(--glow));
@@ -1137,7 +1146,7 @@ body[data-card]:not([data-card=Ocean]) :is(.balance-card,.wallet-face,.card-samp
   & .quick-actions button:first-child .action-icon,& .sheet .primary,& .primary,& #welcome-create,& .setting[aria-checked=true] i {
     background:var(--highlight);color:var(--ink);box-shadow:var(--lift)
   }
-  & .sheet .secondary,& .secondary,& .tools .icon-button,& #settings,& .filter-chip:not([aria-pressed=true]),
+  & .sheet .secondary,& .secondary,& .tools .icon-button,& :is(#settings,#wallet-refresh),& .filter-chip:not([aria-pressed=true]),
   & .setting>.wallet-glyph,& #pin-panel .pin-lock {background:var(--surface-raised);color:var(--blue);border-color:var(--line)}
   & .brand h1 span,& .bottom-nav button[aria-current=page],& .choice-trigger.chosen {color:var(--blue)}
   & .choice-trigger,& .sheet input:where(:not([type=radio],#username,.fx-panel input,.fee-calculator input)),

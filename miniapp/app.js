@@ -1,4 +1,4 @@
-const UI_VERSION = "18";
+const UI_VERSION = "19";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -134,7 +134,7 @@ function showScreen(name) {
 
 const fiatCodes = new Set(["RUB","UAH"]);
 const prices = {};
-let fetchingPrices = false;
+let priceRequest;
 let pricesReady = false;
 
 function validQuote(rate) {
@@ -152,9 +152,12 @@ function mergeQuotes(batch){
 }
 try{mergeQuotes(JSON.parse(preference("quotes","{}")));}catch{}
 
-async function updatePrices() {
-  if (fetchingPrices || document.hidden) return false;
-  fetchingPrices=true;
+function updatePrices() {
+  if(document.hidden)return Promise.resolve(false);
+  return priceRequest ??= fetchPrices().finally(()=>{priceRequest=undefined;});
+}
+
+async function fetchPrices() {
   try {
     const batch = await request("/api/prices");
     mergeQuotes(batch);
@@ -165,7 +168,6 @@ async function updatePrices() {
     // A partial response or timeout must not erase recent quotes.
   } finally {
     pricesReady=true;
-    fetchingPrices=false;
     if(active)drawBalances();
     if(sheet.open)sheetContent.firstElementChild?.refreshRates?.();
   }
@@ -1354,7 +1356,7 @@ async function start() {
 }
 
 function refreshWallet() {
-  if (document.hidden || !active || registration.hidden === false) return;
+  if (document.hidden || !active || !registration.hidden || $("#wallet-refresh").disabled) return;
   updatePrices();
   if(productionUI)productionUI.refresh();
   else if (data) loadOverview(true);

@@ -262,11 +262,15 @@ function emptyState(node,icon,title,detail){
   node.replaceChildren(glyph(icon),el("strong",title),el("small",detail));
 }
 
-const themeChoices=["dark","light","telegram","aurora","sunset"];
-const themeNames=[labelFor("Тёмная","Dark"),labelFor("Светлая","Light"),"Telegram",labelFor("Сияние","Aurora"),labelFor("Закат","Sunset")];
+const themeChoices=["dark","light","telegram","aurora","sky"];
+const themeNames=[labelFor("Тёмная","Dark"),labelFor("Светлая","Light"),"Telegram",labelFor("Сияние","Aurora"),labelFor("Небо","Sky")];
 const cardChoices=["Ocean","Graphite","Arctic","Emerald","Amethyst"];
 const lockChoices=[0,1,5,15];
 let themeMode=preference("theme","dark");
+if(themeMode==="sunset"){
+  themeMode="sky";
+  remember("theme",themeMode);
+}
 let cardStyle=preference("cardStyle","Ocean");
 let lockMinutes=Number(preference("lockMinutes","5"));
 if(!lockChoices.includes(lockMinutes))lockMinutes=5;
@@ -292,10 +296,10 @@ function applyAppearance(){
   document.documentElement.dataset.theme=themeMode;
   for(const node of document.querySelectorAll(".balance-card,.wallet-face")){
     node.querySelector(".landscape")?.remove();
-    if(themeMode==="aurora"||themeMode==="sunset")node.prepend(landscape(themeMode));
+    if(themeMode==="aurora"||themeMode==="sky")node.prepend(landscape(themeMode));
   }
   $("#appearance-setting small").textContent=themeText();
-  $("meta[name=theme-color]").content=light?"#eff4fb":themeMode==="aurora"?"#06151e":themeMode==="sunset"?"#1d1118":"#090d15";
+  $("meta[name=theme-color]").content=light?"#eff4fb":themeMode==="aurora"?"#06151e":themeMode==="sky"?"#0c1026":"#090d15";
 }
 function appearanceSheet(){
   const themes=adminTabs(themeNames,i=>{
@@ -468,14 +472,19 @@ function setupExperience(){
 
 function setupPullRefresh(){
   const indicator=el("div",undefined,"pull-indicator");
+  const refreshButton=$("#wallet-refresh");
+  refreshButton.title=labelFor("Обновить","Refresh");
+  refreshButton.setAttribute("aria-label",refreshButton.title);
+  refreshButton.onclick=()=>refresh(false);
   indicator.setAttribute("role","status");
+  indicator.setAttribute("aria-label",labelFor("Обновление","Refreshing"));
+  indicator.append(glyph("refresh"));
   document.body.append(indicator);
   let startY,startX,drag=0,busy=false;
   const allowed=()=>!busy && active && !$("#dashboard").hidden && !document.querySelector("dialog[open]") &&
     (!$("#screen-wallet").hidden || !$("#screen-history").hidden);
   document.addEventListener("touchstart",e=>{
-    drag=0;
-    startY=null;
+    reset();
     if(!allowed() || scrollY>0 || e.touches.length!==1 || e.target.closest("input,select,textarea,.filter-chips"))return;
     startY=e.touches[0].clientY;
     startX=e.touches[0].clientX;
@@ -492,29 +501,48 @@ function setupPullRefresh(){
     if(startY===null || startY===undefined)return;
     const dy=e.touches[0].clientY-startY;
     if(e.touches.length!==1 || dy<=0 || Math.abs(e.touches[0].clientX-startX)>dy || scrollY>0)return reset();
-    if(dy<8)return;
+    if(dy<8){
+      drag=0;
+      indicator.classList.remove("visible");
+      document.body.classList.remove("pulling");
+      return;
+    }
     if(e.cancelable)e.preventDefault();
     if(drag<82 && dy>=82)haptic("light");
     drag=dy;
     document.body.classList.add("pulling");
     indicator.className="pull-indicator visible";
-    indicator.textContent=drag>=82?labelFor("Отпустите для обновления","Release to refresh"):labelFor("Потяните вниз","Pull down");
+    indicator.style.setProperty("--turn",(Math.min(drag/82,1)-1)*270+"deg");
   },{passive:false});
   document.addEventListener("touchcancel",reset);
-  document.addEventListener("touchend",async()=>{
-    if(drag<82 || !allowed())return reset();
+  document.addEventListener("touchend",()=>{
+    if(drag<82)return reset();
+    refresh(true);
+  });
+  async function refresh(pulled){
+    if(!allowed())return reset();
     busy=true;
     reset();
-    indicator.className="pull-indicator visible busy";
-    indicator.textContent=tr("Загружаем…");
+    refreshButton.disabled=true;
+    refreshButton.setAttribute("aria-busy","true");
+    if(pulled)indicator.className="pull-indicator visible busy";
+    else haptic("light");
     previews.clear();
     try{
-      const [pricesOk,updated]=await Promise.all([updatePrices(),productionUI?productionUI.refresh():loadOverview(true)]);
+      const [pricesOk,updated]=await Promise.all([
+        updatePrices(),productionUI?productionUI.refresh():loadOverview(true),
+        new Promise(resolve=>setTimeout(resolve,450))
+      ]);
       if(!updated)toast(labelFor("Не удалось обновить данные","Refresh failed"),true);
       else if(!pricesOk)toast(labelFor("Кошелёк обновлён, курсы не обновились","Wallet updated, prices unavailable"),true);
-      else toast(labelFor("Данные обновлены","Updated"));
-    }finally{busy=false;reset();}
-  });
+      else haptic("success");
+    }finally{
+      busy=false;
+      refreshButton.disabled=false;
+      refreshButton.removeAttribute("aria-busy");
+      reset();
+    }
+  }
   // Keep Telegram's header swipe available outside the two scrollable wallet views.
   if(telegram?.isVersionAtLeast?.("7.7")){
     const sync=()=>{

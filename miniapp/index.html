@@ -8,18 +8,19 @@
   <link rel="icon" href="/runo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css?v=visual18">
   <link rel="preload" href="/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/wallet.css?v=visual18">
+  <link rel="stylesheet" href="/wallet.css?v=visual19">
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/language.js?v=visual13"></script>
   <script defer src="/controls.js?v=visual18"></script>
-  <script defer src="/preferences.js?v=visual18"></script>
+  <script defer src="/preferences.js?v=visual19"></script>
   <link rel="stylesheet" href="/account.css?v=visual13">
   <script defer src="/account.js?v=visual17"></script>
-  <script defer src="/app.js?v=visual18"></script>
+  <script defer src="/app.js?v=visual19"></script>
 </head>
 <body>
   <svg width="0" height="0" class="brand-defs" aria-hidden="true">
     <defs>
+      <path id="glyph-refresh" d="M20 5v5h-5m5 0A8.3 8.3 0 1 0 19.5 16"/>
       <path id="glyph-complete" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6"/>
       <path id="glyph-declined" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9l6 6m0-6-6 6"/>
       <path id="glyph-clock" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/>
@@ -62,12 +63,23 @@
       <linearGradient id="polar-violet" x1="0" x2=".3" y2="1">
         <stop stop-color="#9457eb" stop-opacity="0"/><stop offset="1" stop-color="#8f99ff" stop-opacity=".88"/>
       </linearGradient>
-      <linearGradient id="dusk-sky" x1=".4" y1="0" x2=".68" y2=".88">
-        <stop stop-color="#422239"/><stop offset=".54" stop-color="#c8584b"/><stop offset=".94" stop-color="#ffb466"/>
+      <linearGradient id="sky-night" x1=".63" y1="0" x2=".8" y2="1">
+        <stop stop-color="#131943"/><stop offset=".44" stop-color="#404c9c"/>
+        <stop offset=".79" stop-color="#998fe7"/><stop offset="1" stop-color="#ffd4eb"/>
       </linearGradient>
-      <radialGradient id="sun-haze">
-        <stop stop-color="#ffe690"/><stop offset="1" stop-color="#ff7240" stop-opacity="0"/>
+      <radialGradient id="sky-halo">
+        <stop stop-color="#d8f9ff" stop-opacity=".85"/><stop offset=".4" stop-color="#99daff" stop-opacity=".42"/>
+        <stop offset="1" stop-color="#9dbeff" stop-opacity="0"/>
       </radialGradient>
+      <linearGradient id="sky-cloud" x1="0" y1="0" x2=".08" y2="1">
+        <stop stop-color="#f2e7ff"/><stop offset=".16" stop-color="#c5c6fd"/>
+        <stop offset=".63" stop-color="#818adb"/><stop offset="1" stop-color="#6368af"/>
+      </linearGradient>
+      <linearGradient id="sky-near" x1=".4" y1="0" x2=".42" y2=".8">
+        <stop stop-color="#b5bdff"/><stop offset=".12" stop-color="#777ed1"/>
+        <stop offset=".48" stop-color="#4856a1"/><stop offset="1" stop-color="#1b245b"/>
+      </linearGradient>
+      <path id="sky-star" fill="#ecfaff" d="M0 -6Q.5 -.6 5 0Q.5 .6 0 6Q-.5 .6 -5 0Q-.5 -.6 0 -6"/>
       <linearGradient id="card-shade">
         <stop stop-color="#040815" stop-opacity=".65"/><stop offset=".54" stop-color="#09081b" stop-opacity=".45"/>
         <stop offset=".86" stop-color="#121028" stop-opacity="0"/>
@@ -87,19 +99,23 @@
         <path fill="#53ebcd" opacity=".21" d="M205 176L380 174L294 180L321 183L248 184L300 181Z M272 191H337L245 195Z"/>
         <path fill="url(#card-shade)" d="M0 0h400v220H0z"/>
       </g>
-      <g id="scene-sunset">
-        <path fill="url(#dusk-sky)" d="M0 0h400v220H0z"/>
-        <circle cx="316" cy="111" r="118" fill="url(#sun-haze)"/>
-        <g fill="none" stroke="#ffe0ac" opacity=".32" stroke-width=".8">
-          <circle cx="316" cy="111" r="56"/><circle cx="316" cy="111" r="65"/><circle cx="316" cy="111" r="77"/>
+      <g id="scene-sky">
+        <path fill="url(#sky-night)" d="M0 0h400v220H0z"/>
+        <circle cx="309" cy="93" r="115" fill="url(#sky-halo)"/>
+        <g fill="#edf8ff">
+          <path opacity=".78" d="M79 19h1v1h-1zM124 54h2v2h-2zM184 30h1v1h-1zM207 58h2v2h-2zM226 43h1v1h-1zM239 70h1v1h-1zM250 21h2v2h-2zM267 92h1v1h-1zM282 55h1v1h-1zM307 32h2v2h-2zM343 70h1v1h-1zM351 93h2v2h-2zM374 60h2v2h-2zM392 82h1v1h-1zM387 23h2v2h-2z"/>
+          <use href="#sky-star" x="257" y="58"/><use href="#sky-star" x="336" y="87"/>
+          <use href="#sky-star" transform="translate(234 109) scale(.65)"/>
+          <use href="#sky-star" transform="translate(174 22) scale(.6)"/>
+          <use href="#sky-star" transform="translate(365 72) scale(.55)"/>
+          <path opacity=".65" d="M183 70L251 31L187 70Z M338 110L391 82L341 110Z"/>
+          <path d="M317 64A31 31 0 1 0 340 103A27 27 0 0 1 317 64Z"/>
         </g>
-        <circle cx="316" cy="111" r="44" fill="#ffedba"/>
-        <path fill="#ffdda5" opacity=".62" d="M309 89L391 86L346 91Z M229 73L315 71L282 74Z M300 101L384 99L341 103Z"/>
-        <path fill="#c15f45" d="M0 150L183 143L240 114L276 123L320 112L340 118L386 93L400 96V220H0Z"/>
-        <path fill="#8f3742" d="M0 130Q67 105 145 146T305 138Q342 123 400 112V220H0Z"/>
-        <path fill="#60283a" d="M0 140Q90 126 191 152T331 149Q375 129 400 130V220H0Z"/>
-        <path fill="#371e32" d="M0 148C114 122 131 203 237 170S314 175 400 153V220H0Z"/>
-        <path fill="#24172b" d="M0 183Q117 157 246 191Q301 209 400 170V220H0Z"/>
+        <path fill="url(#sky-cloud)" opacity=".86" d="M0 140Q90 126 186 148Q205 128 228 136Q253 105 283 130Q301 127 315 144Q345 123 362 133Q374 110 400 112V220H0Z"/>
+        <path fill="url(#sky-cloud)" d="M0 135Q37 121 62 144Q103 115 131 150Q157 143 182 166Q206 154 228 160Q246 143 272 151Q306 132 332 150Q344 129 360 128Q370 100 400 101V220H0Z"/>
+        <path fill="url(#sky-near)" d="M0 146Q26 126 58 147Q75 141 92 155Q118 143 143 168Q175 149 199 174Q222 161 251 177Q273 149 299 161Q316 139 344 146Q372 117 400 138V220H0Z"/>
+        <path fill="url(#sky-near)" d="M0 161Q40 142 69 174Q93 153 126 182Q152 175 180 201Q205 183 240 200Q260 177 281 186Q318 154 346 171Q362 150 400 148V220H0Z"/>
+        <path fill="#18214f" opacity=".8" d="M0 170Q33 154 61 184Q108 160 147 202Q187 181 222 209Q270 188 295 208Q318 184 345 193Q365 172 400 177V220H0Z"/>
         <path fill="url(#card-shade)" d="M0 0h400v220H0z"/>
       </g>
       <path id="diamond" fill="url(#ice)" fill-rule="evenodd"
@@ -156,6 +172,7 @@
       <div class="brand"><span class="brand-mark" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 130 128" aria-hidden="true"><use href="#diamond"/></svg></span><h1>Runo<span>Wallet</span></h1></div>
       <select hidden id="language" aria-label="Язык / Language"><option value="ru">RU</option><option value="en">EN</option></select>
       <button id="lang-chip" class="chip" type="button" aria-label="Язык / Language"></button>
+      <button class="icon-button" id="wallet-refresh" type="button" aria-label="Обновить" title="Обновить"><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-refresh"/></svg></button>
       <button class="icon-button" id="settings" type="button" aria-label="Настройки" title="Настройки" hidden><svg class="wallet-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-settings"/></svg></button>
     </header>
 
