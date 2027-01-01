@@ -63,6 +63,7 @@ function setupPreferences() {
   line(view,"globe",labelFor("Язык","Language"),()=>chooseOption(languageMenu),"language-setting");
   const tools = group();
   line(tools,"swap",tr("Курсы валют"),showRates);
+  line(tools,"in",labelFor("Подписки","Subscriptions"),()=>mailWindow(false),"subscriptions");
   line(tools,"headphones",tr("Поддержка"),support);
   const experience = group();
   line(experience,"grid",labelFor("Оформление","Appearance"),appearanceSheet,"appearance-setting");

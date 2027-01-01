@@ -158,6 +158,8 @@ def welcome(api, chat_id, cfg):
 
 
 def handle(api, update, cfg):
+    if cfg.get("broadcasts") and cfg["broadcasts"].handle(update):
+        return
     if cfg.get("test_owner") and cfg.get("account_api") is None:
         message = update.get("message", {})
         chat = message.get("chat", {})

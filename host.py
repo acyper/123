@@ -7,6 +7,7 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer
 
 import bot
+from broadcasts import Broadcasts
 import notifications
 from miniapp import Wallets, make_handler
 from wallet_api import ServiceError, configured_api
@@ -77,6 +78,14 @@ def build_service(env):
 def main():
     logging.basicConfig(level=logging.DEBUG if os.getenv("DEBUG", "").lower() == "true" else logging.INFO)
     cfg, handler, wallets = build_service(os.environ)
+    if not cfg.get("test_owner"):
+        folder = Path(os.environ.get("DATA_DIR", "/app/data"))
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / ("subscriptions-" + cfg["token"].split(":")[0] + ".sqlite3")
+        if not cfg["token"].split(":")[0].isdigit() or path.is_symlink():
+            raise ValueError("Invalid broadcast configuration")
+        mail = Broadcasts(path, cfg, bot.Telegram(cfg["token"]))
+        cfg["broadcasts"] = handler.broadcasts = mail
     port = int(os.environ.get("PORT") or "8000")
     with ThreadingHTTPServer(("0.0.0.0", port), handler) as server:
         def run_bot():
@@ -93,6 +102,8 @@ def main():
             threading.Thread(target=run_bot, daemon=True).start()
         if wallets is not None:
             threading.Thread(target=notifications.run, args=(wallets, cfg), daemon=True).start()
+        if cfg.get("broadcasts"):
+            threading.Thread(target=mail.run, daemon=True).start()
         server.serve_forever()
 
 

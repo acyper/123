@@ -163,8 +163,8 @@ class AccountTests(unittest.TestCase):
                 self.assertNotIn(ENV["API_TOKEN"], str(logs.output))
                 tg = Mock()
                 bot.handle(tg, {"message": {"chat": {"type": "private", "id": 456}, "text": "/start"}}, cfg)
-                self.assertEqual(tg.call.call_args.args[1]["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"],
-                                 "https://app.example/")
+                self.assertEqual(tg.call.call_args.args[1]["reply_markup"]["inline_keyboard"][0][0]["url"],
+                                 bot.APP_LINK)
                 with self.assertRaises(ServiceError) as error:
                     cfg["account_api"].overview(456)
                 self.assertEqual(error.exception.status, 503)
@@ -195,6 +195,11 @@ class AccountTests(unittest.TestCase):
                 self.assertEqual(get("/api/mode")[0], 401)
                 self.assertFalse(json.loads(get("/api/mode", signature(456))[1])["admin"])
                 self.assertTrue(json.loads(get("/api/mode", signature(123))[1])["admin"])
+                self.assertEqual(get("/api/admin/broadcasts")[0],401)
+                self.assertEqual(get("/api/admin/broadcasts",signature(456))[0],403)
+                self.assertEqual(get("/api/subscriptions")[0],401)
+                for path in ("/broadcast.js", "/broadcast.css"):
+                    self.assertEqual(get(path)[0],200)
                 for path in ("/api/prices", "/api/chart/BTC/1"):
                     self.assertEqual(get(path)[0], 401)
                 with patch("market.usd_prices", return_value={"BTC": {"price": "1"}}):

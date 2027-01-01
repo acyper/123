@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS wallet_labels (
 );
 """
 STATIC = {
+    "/broadcast.js": ("miniapp/broadcast.js", "text/javascript; charset=utf-8"),
+    "/broadcast.css": ("miniapp/broadcast.css", "text/css; charset=utf-8"),
     "/account.js": ("miniapp/account.js", "text/javascript; charset=utf-8"),
     "/account.css": ("miniapp/account.css", "text/css; charset=utf-8"),
     "/crystal.js": ("miniapp/crystal.js", "text/javascript; charset=utf-8"),
@@ -217,6 +219,25 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             raise ValueError("Invalid account service configuration")
 
     class Handler(BaseHTTPRequestHandler):
+        broadcasts = None
+
+        def mail_route(self, actor):
+            import bot
+            admin_only = self.path == "/api/admin/broadcasts"
+            if admin_only and actor != owner:
+                raise RequestError(403, "Доступ запрещён.")
+            if not self.broadcasts:
+                raise RequestError(503, "Рассылки не подключены.")
+            body = self.read_json(32768) if self.command == "POST" else None
+            try:
+                fields = dict(parse_qsl(self.headers["X-Telegram-Init-Data"]))
+                name = json.loads(fields["user"]).get("first_name","")
+                result = self.broadcasts.endpoint(actor, admin_only, body, name)
+            except ValueError as error:
+                raise RequestError(400, str(error)) from None
+            except bot.APIError:
+                raise RequestError(502, "Не удалось отправить пробное сообщение. Откройте бота и нажмите /start.") from None
+            return self.respond(200, result)
         def is_market_request(self):
             return self.command == "GET" and (self.path == "/api/prices" or self.path.startswith("/api/chart/"))
 
@@ -292,6 +313,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                 return self.respond(200, (ROOT / filename).read_bytes(), mime)
             if account_api is not None:
                 actor = telegram_id(self.headers.get("X-Telegram-Init-Data"), token)
+                if self.path in ("/api/admin/broadcasts", "/api/subscriptions"):
+                    return self.mail_route(actor)
                 if self.command == "GET" and self.path == "/api/mode":
                     return self.respond(200, {"production": True, "admin": actor == owner,
                                               "support_url": f"https://t.me/{support}" if support else ""})
@@ -329,6 +352,8 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
                             ON CONFLICT(telegram_id) DO UPDATE SET handle=excluded.handle""", (actor, handle))
                     return self.respond(200, session)
                 pin.require(wallets, actor, self.headers.get("X-Wallet-Session"))
+            if not demo and self.path in ("/api/admin/broadcasts", "/api/subscriptions"):
+                return self.mail_route(actor)
             if self.is_market_request():
                 return self.market_data()
             overview = re.fullmatch(r"/api/wallets/([A-Za-z0-9_]+)/overview", self.path)
@@ -475,10 +500,10 @@ def make_handler(wallets, token, demo=False, trial=False, support="", owner=None
             self.respond(HTTPStatus.CREATED, wallets.create(
                 account_id, body.get("username"), body.get("label",""), body.get("emoji","")))
 
-        def read_json(self):
+        def read_json(self, limit=2048):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
+                if not 0 < length <= limit or self.headers.get_content_type() != "application/json":
                     raise ValueError
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):

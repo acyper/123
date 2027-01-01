@@ -1,4 +1,4 @@
-const UI_VERSION = "20";
+const UI_VERSION = "21";
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 telegram?.expand();
@@ -642,6 +642,10 @@ function showSheet(title, content) {
     const version=el("small","v"+UI_VERSION,"ui-version");
     version.title=labelFor("Версия интерфейса","Interface version");
     heading.append(version);
+    const mail=action(labelFor("Рассылки","Broadcasts"),()=>mailWindow(true),"secondary mail-entry");
+    mail.prepend(glyph("out"));
+    content=content.slice();
+    content.splice(content[0]?.classList.contains("admin-tabs")?1:0,0,mail);
   }
   sheetContent.replaceChildren(...content);
   sheetContent.scrollTop = 0;
