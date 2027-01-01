@@ -184,10 +184,8 @@ def handle(api, update, cfg):
     if chat.get("type") != "private":
         return
     words = msg.get("text", "").strip().split(maxsplit=1)
-    if not words:
-        return
-    cmd = words[0].lower()
-    if "@" in cmd:
+    cmd = words[0].lower() if words else ""
+    if cmd.startswith("/") and "@" in cmd:
         cmd, target = cmd.rsplit("@", 1)
         if target not in BOT_USERNAMES:
             return
@@ -209,6 +207,17 @@ def handle(api, update, cfg):
         args = {"chat_id": chat["id"], "text": "Связаться со службой поддержки RunoWallet:",
                 "reply_markup": {"inline_keyboard": [keyboard(cfg)["inline_keyboard"][1]]}}
         api.call("sendMessage", args)
+    elif words or any(key in msg for key in (
+        "photo", "video", "sticker", "animation", "voice", "video_note", "audio",
+        "document", "contact", "location", "venue", "poll", "dice", "story", "game",
+    )):
+        api.call("sendMessage", {
+            "chat_id": chat["id"],
+            "text": "<b>RunoWallet</b>\n\nДля управления кошельком откройте приложение. "
+                    "Если у вас возникли вопросы, обратитесь в службу поддержки.",
+            "parse_mode": "HTML",
+            "reply_markup": keyboard(cfg),
+        })
 
 
 def sync_menu(api, cfg):

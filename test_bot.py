@@ -84,6 +84,26 @@ class BotTests(unittest.TestCase):
         self.assertEqual(api.call.call_args.args[0], "sendMessage")
         self.assertIn("RunoWallet", api.call.call_args.args[1]["text"])
 
+    def test_unknown_private_message(self):
+        for content in ({"text": "Привет"}, {"text": "/unknown"}, {"text": "@name помогите"},
+                        {"photo": [{}]}, {"sticker": {}}, {"voice": {}}):
+            with self.subTest(content=content):
+                api = Mock()
+                cfg = {"main_app": True}
+                handle(api, {"message": {"chat": {"id": 123, "type": "private"}, **content}}, cfg)
+                api.call.assert_called_once()
+                method, params = api.call.call_args.args
+                self.assertEqual(method, "sendMessage")
+                self.assertEqual(params["chat_id"], 123)
+                self.assertIn("откройте приложение", params["text"])
+                self.assertEqual(params["reply_markup"], keyboard(cfg))
+
+    def test_no_fallback_for_service_messages_or_other_bots(self):
+        api = Mock()
+        for content in ({"pinned_message": {}}, {"text": "/start@otherBot"}):
+            handle(api, {"message": {"chat": {"id": 123, "type": "private"}, **content}}, {})
+        api.call.assert_not_called()
+
     def test_group_ignored(self):
         api = Mock()
         handle(api, {"message": {"chat": {"id": 123, "type": "group"}, "text": "/start"}}, {})
